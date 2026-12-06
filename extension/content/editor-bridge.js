@@ -1,4 +1,4 @@
-/* Query Copilot — best-effort bridge that pastes SQL into a web SQL editor */
+/* مظفر — best-effort bridge that pastes SQL into a web SQL editor */
 (function () {
   "use strict";
 
@@ -138,7 +138,7 @@
     const ok = window.__QC_TRY_PASTE__(message.sql);
     showToast(
       ok
-        ? "کوئری Query Copilot در ادیتور قرار گرفت — دکمهٔ اجرای ادیتور را بزن."
+        ? "کوئری مظفر در ادیتور قرار گرفت — دکمهٔ اجرای ادیتور را بزن."
         : "کادر ادیتور شناسایی نشد؛ کوئری کپی شده است — Ctrl+V بزن.",
       ok
     );

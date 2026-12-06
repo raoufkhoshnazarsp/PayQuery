@@ -1,4 +1,4 @@
-/* Query Copilot — UI controller */
+/* مظفر — UI controller */
 (function () {
   "use strict";
 
@@ -436,7 +436,7 @@
           '<button class="btn btn-sm" type="button" data-action="open-settings">تنظیم</button></div>') +
       '<div class="welcome-box">' +
       '<span class="welcome-mark">✳</span>' +
-      "<h1>Query Copilot</h1>" +
+      "<h1>مظفر</h1>" +
       '<p class="sub">کوئری Commercial را با حافظه، راهنما و الگوهای تأییدشده بساز.</p>' +
       "</div>" +
       '<div class="suggestions">' +

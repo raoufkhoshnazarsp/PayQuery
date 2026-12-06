@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Query Copilot — Snapp Pay Commercial",
-  "version": "1.2.0",
-  "description": "دستیار ساخت کوئری ClickHouse برای واحد Commercial اسنپ‌پی؛ چت با حافظه، داکیومنت راهنما و الگوهای تأییدشده.",
+  "name": "مظفر — دستیار کوئری Commercial",
+  "version": "1.3.0",
+  "description": "مظفر — دستیار ساخت کوئری ClickHouse برای واحد Commercial اسنپ‌پی؛ چت با حافظه، راهنما و الگوهای تأییدشده.",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -27,11 +27,14 @@
     "default_path": "src/sidepanel.html"
   },
   "action": {
-    "default_title": "Query Copilot — باز کردن پنل"
+    "default_title": "مظفر — باز کردن پنل"
   },
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; font-src 'self'; img-src 'self' data:"
   }
 }

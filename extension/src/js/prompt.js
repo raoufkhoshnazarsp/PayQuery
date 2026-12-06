@@ -1,4 +1,4 @@
-/* Query Copilot — prompt construction: hard rules + playbook + approved patterns + context budget */
+/* مظفر — prompt construction: hard rules + playbook + approved patterns + context budget */
 (function (global) {
   "use strict";
 
@@ -101,7 +101,7 @@
     const lines = [];
     lines.push("# الگوهای تأییدشدهٔ کوئری — Snapp Pay Commercial");
     lines.push("");
-    lines.push("> این داکیومنت به‌صورت خودکار از افزونهٔ Query Copilot ساخته می‌شود.");
+    lines.push("> این داکیومنت به‌صورت خودکار از افزونهٔ مظفر ساخته می‌شود.");
     lines.push("> هر کوئری که کاربر آن را «درست» تأیید کرده، اینجا ثبت شده و در ساخت درخواست‌های بعدی به مدل داده می‌شود.");
     lines.push("> تعداد الگوها: " + list.length);
     lines.push("");
@@ -159,7 +159,7 @@
 
     const sections = [];
     sections.push(
-      "تو «Query Copilot» هستی؛ دستیار شخصی ساخت کوئری SQL برای واحد Commercial اسنپ‌پی.\n" +
+      "تو «مظفر» هستی؛ دستیار شخصی ساخت کوئری SQL برای واحد Commercial اسنپ‌پی.\n" +
         "کاربر توضیح فارسی می‌دهد و تو کوئری ClickHouse قابل‌اجرا می‌سازی. خروجی مالی همیشه تومان است."
     );
     sections.push(HARD_RULES);

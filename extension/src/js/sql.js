@@ -1,4 +1,4 @@
-/* Query Copilot — SQL parsing, ClickHouse highlighting and pre-flight lint */
+/* مظفر — SQL parsing, ClickHouse highlighting and pre-flight lint */
 (function (global) {
   "use strict";
 

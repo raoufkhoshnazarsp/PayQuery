@@ -1,4 +1,4 @@
-/* Query Copilot — small, dependency-free Markdown renderer with SQL slots */
+/* مظفر — small, dependency-free Markdown renderer with SQL slots */
 (function (global) {
   "use strict";
 

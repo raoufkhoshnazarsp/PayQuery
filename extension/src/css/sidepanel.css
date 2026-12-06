@@ -1,6 +1,39 @@
 /* ==========================================================================
-   Query Copilot — clean terminal-style side panel
+   مظفر — clean terminal-style side panel
    ========================================================================== */
+
+/* Vazirmatn (local, bundled — no network requests) */
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/Vazirmatn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/Vazirmatn-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/Vazirmatn-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/Vazirmatn-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
@@ -1942,4 +1975,75 @@ pre.code-plain {
   .topbar-title {
     display: none;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Typography polish with Vazirmatn
+   -------------------------------------------------------------------------- */
+
+body,
+textarea,
+input,
+select,
+button,
+.md,
+.md p,
+.md li,
+.md blockquote,
+.md h1,
+.md h2,
+.md h3 {
+  font-family: var(--font-ui);
+}
+
+/* Keep code, identifiers and Latin tokens monospaced inside mixed text. */
+code,
+pre,
+.sql-card,
+.md-table,
+.kbd,
+.chip,
+.sql-lang,
+.sql-sub,
+.model-pill,
+.sess-time,
+.brand-ver,
+.msg-meta,
+#ctxMeter,
+.api-chip,
+.pattern-meta {
+  font-family: var(--font-mono);
+}
+
+.md code,
+.md-table th,
+.md-table td {
+  font-family: var(--font-mono);
+}
+
+.brand-name {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.welcome-box h1 {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: 0;
+  direction: rtl;
+}
+
+.dh-title,
+.pattern-title,
+.session-item .sess-title {
+  font-family: var(--font-ui);
+}
+
+.topbar-title {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-dim);
 }

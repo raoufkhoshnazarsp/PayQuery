@@ -1,4 +1,4 @@
-/* Query Copilot — API client (OpenAI-compatible chat completions + streaming) */
+/* مظفر — API client (OpenAI-compatible chat completions + streaming) */
 (function (global) {
   "use strict";
 

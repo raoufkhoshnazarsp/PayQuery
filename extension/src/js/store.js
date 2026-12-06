@@ -1,4 +1,4 @@
-/* Query Copilot — persistent storage (chrome.storage.local with localStorage fallback) */
+/* مظفر — persistent storage (chrome.storage.local with localStorage fallback) */
 (function (global) {
   "use strict";
 

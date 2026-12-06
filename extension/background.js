@@ -1,4 +1,4 @@
-/* Query Copilot — service worker (MV3) */
+/* مظفر — service worker (MV3) */
 const PANEL_PATH = "src/sidepanel.html";
 
 function enableActionOpensPanel() {
