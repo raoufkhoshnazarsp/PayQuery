@@ -134,16 +134,23 @@ const baseOptions = {
   );
   console.log("ok   401 with sk-media key points to the media API");
 
-  // 4c) aban key on the Noqte host gets an actionable hint and a suggested base.
-  await assert.rejects(
-    () => api.chat(Object.assign({}, baseOptions, { apiKey: "sk-aban-abcdef123456" })),
-    (error) =>
-      error.suggestedBaseUrl === "https://api.aban.ai/v1" &&
-      /api.aban.ai/.test(error.message)
-  );
-  console.log("ok   aban key on noqte host suggests api.aban.ai");
+  // 4c) an aban key automatically switches the endpoint to api.aban.ai.
+  let calledUrl = "";
+  global.fetch = async (url) => {
+    calledUrl = url;
+    return jsonResponse({ choices: [{ message: { content: "ok" } }] });
+  };
+  await api.chat(Object.assign({}, baseOptions, { apiKey: "sk-aban-abcdef123456" }));
+  assert.strictEqual(calledUrl, "https://api.aban.ai/v1/chat/completions");
+  console.log("ok   aban key routes to api.aban.ai automatically");
 
   // 4d) server detail is preserved for diagnostics.
+  global.fetch = async () => ({
+    ok: false,
+    status: 401,
+    headers: { get: () => "application/json" },
+    text: async () => JSON.stringify({ error: { message: "Missing or malformed API key." } })
+  });
   await assert.rejects(
     () => api.chat(Object.assign({}, baseOptions, { apiKey: "sk-noqte-abcdef123456" })),
     (error) => /Missing or malformed API key/.test(error.detail)

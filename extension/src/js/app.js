@@ -152,8 +152,8 @@
   function applyTheme(theme) {
     const next = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
-    els.themeIcon.textContent = next === "dark" ? "◐" : "☀";
-    els.themeLabel.textContent = next === "dark" ? "تم روشن" : "تم تاریک";
+    if (els.themeIcon) els.themeIcon.textContent = next === "dark" ? "◐" : "☀";
+    if (els.btnTheme) els.btnTheme.title = next === "dark" ? "تم روشن" : "تم تاریک";
   }
 
   function updateModelPill() {
@@ -165,8 +165,8 @@
   function updateApiBadge() {
     const ready = Boolean(S.settings.apiKey && S.settings.model);
     els.apiDot.className = "dot " + (ready ? "ok" : "warn");
-    els.apiState.textContent = ready ? "API ready" : "API not set";
-    els.apiDot.title = ready ? "API نقطه تنظیم شده است" : "کلید API یا مدل تنظیم نشده است";
+    els.apiState.textContent = ready ? "متصل" : "بدون کلید";
+    els.apiDot.title = ready ? "API تنظیم شده است" : "کلید API یا مدل تنظیم نشده است";
   }
 
   function updateMeter() {
@@ -179,7 +179,7 @@
     const total = msgChars + patternChars + playbookChars + 6000;
     const limit = Number(S.settings.contextLimit) || 128000;
     const percent = Math.min(99, Math.round((total / 2.6 / limit) * 100));
-    els.ctxMeter.textContent = "✻ context " + percent + "%";
+    els.ctxMeter.textContent = "context " + percent + "%";
     els.ctxMeter.title =
       "تقریب مصرف کانتکست: راهنما + الگوها + گفتگو (" + shortNumber(total) + " نویسه)";
   }
@@ -243,7 +243,7 @@
             '" title="' +
             escapeHtml(session.title) +
             '">' +
-            '<span class="sess-mark">▸</span>' +
+            '<span class="sess-mark"></span>' +
             '<div class="sess-main"><div class="sess-title">' +
             escapeHtml(session.title || "گفتگوی جدید") +
             '</div><div class="sess-time">' +
@@ -273,50 +273,78 @@
     const highlighted = window.QCSql.highlightSql(code);
     const showLint = !streaming && S.settings.showLint;
 
+    const issues = showLint ? window.QCSql.lintSql(code) : [];
+    const errors = issues.filter((issue) => issue.level === "error").length;
+    const warns = issues.filter((issue) => issue.level === "warn").length;
+
+    // Clean queries get one tiny badge in the header; problems get a compact footer.
+    let headBadge = "";
+    if (showLint && !issues.length) {
+      headBadge = '<span class="lint-item ok" title="چک‌لیست کیفیت پاس شد">✓</span>';
+    }
+
     let lintHtml = "";
-    if (showLint) {
-      const issues = window.QCSql.lintSql(code);
-      if (issues.length) {
-        lintHtml =
-          '<div class="sql-lint">' +
-          issues
-            .map((issue) => {
-              const icon = issue.level === "error" ? "✕" : issue.level === "warn" ? "!" : "i";
-              return (
-                '<span class="lint-item ' +
-                issue.level +
-                '" title="' +
-                escapeHtml(issue.message) +
-                '">' +
-                icon +
-                " " +
-                escapeHtml(issue.message) +
-                "</span>"
-              );
-            })
-            .join("") +
-          "</div>";
-      } else {
-        lintHtml = '<div class="sql-lint"><span class="lint-item ok">✓ چک‌لیست کیفیت پاس شد</span></div>';
-      }
+    if (issues.length) {
+      const shown = issues.slice(0, 3);
+      const rest = issues.length - shown.length;
+      lintHtml =
+        '<div class="sql-lint">' +
+        shown
+          .map((issue) => {
+            const icon = issue.level === "error" ? "✕" : issue.level === "warn" ? "!" : "i";
+            return (
+              '<span class="lint-item ' +
+              issue.level +
+              '" title="' +
+              escapeHtml(issue.message) +
+              '">' +
+              icon +
+              " " +
+              escapeHtml(issue.message) +
+              "</span>"
+            );
+          })
+          .join("") +
+        (rest > 0
+          ? '<span class="lint-item info" title="' +
+            escapeHtml(
+              issues
+                .slice(3)
+                .map((issue) => issue.message)
+                .join("\n")
+            ) +
+            '">+' +
+            rest +
+            "</span>"
+          : "") +
+        "</div>";
+    }
+
+    const summary = [];
+    if (showLint && issues.length) {
+      if (errors) summary.push(errors + " خطا");
+      if (warns) summary.push(warns + " هشدار");
     }
 
     const actions = streaming
-      ? '<span class="sql-sub">در حال نوشتن…</span>'
+      ? '<span class="sql-sub">…</span>'
       : '<div class="sql-actions">' +
-        '<button class="chip" type="button" data-action="copy-sql"><span class="c-ico">⧉</span>کپی</button>' +
-        '<button class="chip" type="button" data-action="run-sql"><span class="c-ico">▶</span>اجرا</button>' +
-        '<button class="chip primary" type="button" data-action="save-sql"><span class="c-ico">✓</span>تأیید و ذخیره</button>' +
-        '<button class="chip" type="button" data-action="download-sql" title="دانلود .sql"><span class="c-ico">↓</span></button>' +
+        '<button class="chip" type="button" data-action="copy-sql" title="کپی کوئری"><span class="c-ico">⧉</span>کپی</button>' +
+        '<button class="chip" type="button" data-action="run-sql" title="کپی و اجرا در ادیتور"><span class="c-ico">▶</span>اجرا</button>' +
+        '<button class="chip primary" type="button" data-action="save-sql" title="تأیید و ذخیره در داکومنت"><span class="c-ico">✓</span>تأیید</button>' +
+        '<button class="chip" type="button" data-action="download-sql" title="دانلود فایل SQL"><span class="c-ico">↓</span></button>' +
         "</div>";
 
     return (
       '<div class="sql-card">' +
       '<div class="sql-head">' +
-      '<div class="sql-title"><span class="sql-lang">sql</span>' +
-      '<span class="sql-sub">clickhouse · ' +
+      '<div class="sql-title"><span class="sql-lang">SQL</span>' +
+      '<span class="sql-sub">' +
       lineCount +
-      " lines</span></div>" +
+      " خط" +
+      (summary.length ? " · " + summary.join(" · ") : "") +
+      "</span></div>" +
+      headBadge +
       actions +
       "</div>" +
       '<div class="sql-body" dir="ltr">' +
@@ -332,25 +360,8 @@
     );
   }
 
-  function traceHtml(message) {
-    const playbookChars = (window.QC_PLAYBOOK || "").length;
-    const received = (message.content || "").length;
-    return (
-      '<div class="trace">' +
-      '<div class="trace-line"><span class="tdot">⏺</span><span>راهنما و الگوهای تأییدشده</span></div>' +
-      '<div class="trace-line sub"><span class="tsub">⎿</span><span>' +
-      shortNumber(playbookChars) +
-      " نویسه راهنما · " +
-      S.patterns.length +
-      " الگو</span></div>" +
-      '<div class="trace-line"><span class="tdot">⏺</span><span>ساخت کوئری با <span dir="ltr">' +
-      escapeHtml(S.settings.model || "model") +
-      '</span> <span class="spin">✻</span></span></div>' +
-      '<div class="trace-line sub"><span class="tsub">⎿</span><span>' +
-      (received ? shortNumber(received) + " نویسه دریافت شد…" : "در انتظار پاسخ…") +
-      "</span></div>" +
-      "</div>"
-    );
+  function traceHtml() {
+    return '<div class="trace"><span class="spin">✻</span><span>در حال ساخت کوئری…</span></div>';
   }
 
   function metaHtml(message) {
@@ -413,27 +424,20 @@
   function welcomeHtml() {
     const ready = Boolean(S.settings.apiKey && S.settings.model);
     const suggestions = [
-      "فروش روزانه به تفکیک مرچنت برای دسامبر ۲۰۲۶، فقط ONLINE",
-      "سهم تجمعی ساعتی ۲۸ نوامبر ۲۰۲۵ بدون POSTPAID",
-      "تفکیک Payment Method با AOV و GMV تومانی برای ۵ دسامبر",
-      "درصد تحقق تارگت ورتیکال‌ها با تقسیم ساعتی تا همین ساعت"
+      "فروش روزانه به تفکیک مرچنت، فقط ONLINE",
+      "سهم تجمعی ساعتی یک روز بدون POSTPAID",
+      "تفکیک Payment Method با AOV و GMV تومانی"
     ];
     return (
       '<div class="welcome">' +
       (ready
         ? ""
-        : '<div class="setup-banner"><span class="sb-ico">!</span><span>برای شروع، کلید API نقطه و نام مدل را تنظیم کن.</span>' +
-          '<button class="btn btn-sm" type="button" data-action="open-settings">تنظیم API</button></div>') +
+        : '<div class="setup-banner"><span class="sb-ico">!</span><span>برای شروع، کلید API و مدل را تنظیم کن.</span>' +
+          '<button class="btn btn-sm" type="button" data-action="open-settings">تنظیم</button></div>') +
       '<div class="welcome-box">' +
-      "<h1>✻ Query Copilot</h1>" +
-      '<p class="sub">دستیار ساخت کوئری Commercial اسنپ‌پی — با حافظه، داکیومنت راهنما و الگوهای تأییدشده.</p>' +
-      '<div class="welcome-facts">' +
-      '<div class="fact"><span class="k">ENGINE</span><span class="v">ClickHouse</span></div>' +
-      '<div class="fact"><span class="k">OUTPUT</span><span class="v">SQL · تومان</span></div>' +
-      '<div class="fact"><span class="k">MEMORY</span><span class="v">دائمی بین نشست‌ها</span></div>' +
-      '<div class="fact"><span class="k">PATTERNS</span><span class="v">' +
-      S.patterns.length +
-      " الگوی تأییدشده</span></div>" +
+      '<span class="welcome-mark">✳</span>' +
+      "<h1>Query Copilot</h1>" +
+      '<p class="sub">کوئری Commercial را با حافظه، راهنما و الگوهای تأییدشده بساز.</p>' +
       "</div>" +
       '<div class="suggestions">' +
       suggestions
@@ -441,14 +445,14 @@
           (text) =>
             '<button class="suggestion" type="button" data-prompt="' +
             escapeHtml(text) +
-            '"><span class="s-ico">&gt;</span><span>' +
+            '"><span class="s-ico">↵</span><span>' +
             escapeHtml(text) +
             "</span></button>"
         )
         .join("") +
       "</div>" +
-      '<div class="welcome-tip"><span>Enter send</span><span>Shift+Enter newline</span><span>? shortcuts</span></div>' +
-      "</div></div>"
+      '<div class="welcome-foot">ClickHouse · Toman · Persistent memory</div>' +
+      "</div>"
     );
   }
 
@@ -743,7 +747,7 @@
     els.input.disabled = streaming;
     els.statusHint.textContent = streaming
       ? "✻ در حال ساخت کوئری… (Esc برای توقف)"
-      : "Enter ارسال · Shift+Enter خط جدید · Esc توقف";
+      : "Enter ارسال · Shift+Enter خط جدید";
     if (!streaming) {
       setTimeout(() => els.input.focus(), 30);
     }
@@ -1086,16 +1090,29 @@
   /* Settings                                                           */
   /* ------------------------------------------------------------------ */
 
+  function syncBaseWithKey(force) {
+    const key = window.QCApi.cleanKey(els.setApiKey.value);
+    const info = window.QCApi.detectKey(key);
+    const current = els.setBaseUrl.value.trim();
+    if (!info.baseUrl) return;
+    if (force || !current || window.QCApi.isKnownDefaultBase(current)) {
+      if (current !== info.baseUrl) {
+        els.setBaseUrl.value = info.baseUrl;
+      }
+    }
+  }
+
   function updateKeyStatus() {
     const raw = els.setApiKey.value;
     const info = window.QCApi.detectKey(raw);
     const key = window.QCApi.cleanKey(raw);
+    syncBaseWithKey(false);
+
     const parts = [info.message];
     if (key) parts.push("(" + window.QCApi.maskKey(key) + ")");
-    const fix = window.QCApi.mismatch(key, els.setBaseUrl.value.trim());
-    if (fix) {
-      parts.push("آدرس فعلی " + fix.currentHost + " است؛ باید " + fix.wantedHost + " باشد.");
-    }
+    const resolved = window.QCApi.resolveBase(els.setBaseUrl.value, key);
+    if (key && info.kind !== "media") parts.push("→ " + resolved);
+
     els.keyStatus.textContent = parts.join(" ");
     els.keyStatus.className =
       "inline-status " + (info.level === "ok" ? "ok" : info.level === "err" ? "err" : "");
@@ -1168,11 +1185,15 @@
       return;
     }
 
-    // Align the endpoint with the key family when the user left a default host.
-    const fix = window.QCApi.mismatch(apiKey, baseUrl);
-    if (fix && window.QCApi.isKnownDefaultBase(baseUrl)) {
-      baseUrl = fix.suggestedBaseUrl;
-      els.setBaseUrl.value = baseUrl;
+    // Store an explicit URL only when it is a real custom endpoint; otherwise
+    // leave it empty so the endpoint follows the key family automatically.
+    const suggested = window.QCApi.suggestedBaseForKey(apiKey);
+    if (!els.setBaseUrl.value.trim() || baseUrl === suggested) {
+      baseUrl = "";
+      els.setBaseUrl.value = "";
+    } else if (window.QCApi.isKnownDefaultBase(baseUrl) && suggested) {
+      baseUrl = "";
+      els.setBaseUrl.value = "";
     }
     els.setApiKey.value = apiKey;
 
@@ -1182,8 +1203,9 @@
       els.setModel.focus();
       return;
     }
+    const resolvedBase = window.QCApi.resolveBase(baseUrl, apiKey);
     try {
-      new URL(baseUrl);
+      new URL(resolvedBase);
     } catch (error) {
       els.settingsStatus.textContent = "Base URL معتبر نیست.";
       els.settingsStatus.className = "inline-status err";
@@ -1218,7 +1240,7 @@
 
     if (hasChrome("permissions")) {
       try {
-        await requestHostPermission(baseUrl);
+        await requestHostPermission(resolvedBase);
         if (editorUrl) await requestHostPermission(editorUrl);
       } catch (error) {
         /* best effort */
@@ -1233,7 +1255,7 @@
   function showDiagnostics(key, baseUrl, status, detail, hint) {
     const lines = [
       "کلید: " + window.QCApi.maskKey(key) + " · " + window.QCApi.detectKey(key).label,
-      "آدرس: " + (baseUrl || "—") + "/chat/completions",
+      "آدرس: " + window.QCApi.resolveBase(baseUrl, key) + "/chat/completions",
       "وضعیت: " + (status || "—")
     ];
     if (detail) lines.push("پاسخ سرور: " + detail);
@@ -1319,9 +1341,12 @@
         return;
       }
       fillModelOptions(models);
-      els.modelStatus.textContent = models.length + " مدل دریافت شد؛ از فهرست انتخاب کن.";
+      els.modelStatus.textContent = models.length + " مدل دریافت شد.";
       els.modelStatus.className = "inline-status ok";
-      if (!els.setModel.value && models.length === 1) els.setModel.value = models[0];
+      if (!els.setModel.value) {
+        const preferred = models.find((model) => /noqte/i.test(model));
+        els.setModel.value = preferred || models[0];
+      }
     } catch (error) {
       els.modelStatus.textContent = error.message || "دریافت مدل‌ها ناموفق بود.";
       els.modelStatus.className = "inline-status err";
@@ -1474,7 +1499,7 @@
       autoResize();
       if (S.editTargetId && !els.input.value) {
         S.editTargetId = null;
-        els.statusHint.textContent = "Enter ارسال · Shift+Enter خط جدید · Esc توقف";
+        els.statusHint.textContent = "Enter ارسال · Shift+Enter خط جدید";
       }
     });
 
@@ -1529,7 +1554,6 @@
       }
     });
 
-    els.btnSettings.addEventListener("click", openSettings);
     els.btnSettingsTop.addEventListener("click", openSettings);
     els.modelPill.addEventListener("click", openSettings);
 
@@ -1554,7 +1578,6 @@
       }
     });
 
-    els.btnPatterns.addEventListener("click", openPatterns);
     els.btnPatternsTop.addEventListener("click", openPatterns);
 
     els.btnDoc.addEventListener("click", () => {
@@ -1820,13 +1843,11 @@
       "transcript",
       "transcriptInner",
       "ctxMeter",
-      "ctxHint",
       "statusHint",
       "modelPill",
       "apiDot",
       "apiState",
       "themeIcon",
-      "themeLabel",
       "patternCount",
       "toasts",
       "patternsSub",
@@ -1873,12 +1894,10 @@
       "docOverlay",
       "shortcutsOverlay",
       "confirmOverlay",
-      "btnPatterns",
       "btnPatternsTop",
       "btnDoc",
       "btnTheme",
       "btnOpenTab",
-      "btnSettings",
       "btnSettingsTop",
       "btnShortcuts",
       "btnSaveSettings",

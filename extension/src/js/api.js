@@ -115,6 +115,22 @@
     return host === "api.noqte.ai" || host === "api.aban.ai";
   }
 
+  /**
+   * Endpoint actually used for a request: an explicit custom URL wins, but a
+   * leftover default host is realigned with the key family (aban vs noqte).
+   */
+  function resolveBase(baseUrl, apiKey) {
+    const explicit = String(baseUrl || "").trim().replace(/\/+$/, "");
+    const suggested = suggestedBaseForKey(apiKey);
+    if (!explicit) return suggested || NOQTE_BASE;
+    if (suggested && isKnownDefaultBase(explicit)) {
+      const explicitHost = hostOf(explicit);
+      const suggestedHost = hostOf(suggested);
+      if (explicitHost && suggestedHost && explicitHost !== suggestedHost) return suggested;
+    }
+    return explicit;
+  }
+
   function mismatch(key, baseUrl) {
     const info = detectKey(key);
     const host = hostOf(baseUrl);
@@ -278,8 +294,9 @@
     if (!apiKey) throw new ApiError("کلید API تنظیم نشده است. از تنظیمات وارد کنید.");
     if (!model) throw new ApiError("نام مدل تنظیم نشده است. از تنظیمات مدل را انتخاب کنید.");
 
-    const context = { apiKey, baseUrl: opts.baseUrl, model };
-    const url = normalizeBase(opts.baseUrl) + "/chat/completions";
+    const baseUrl = resolveBase(opts.baseUrl, apiKey);
+    const context = { apiKey, baseUrl, model };
+    const url = normalizeBase(baseUrl) + "/chat/completions";
     const wantsStream = opts.stream !== false;
     const body = {
       model,
@@ -383,8 +400,9 @@
     const opts = options || {};
     const apiKey = cleanKey(opts.apiKey);
     if (!apiKey) throw new ApiError("کلید API تنظیم نشده است.");
-    const url = normalizeBase(opts.baseUrl) + "/models";
-    const context = { apiKey, baseUrl: opts.baseUrl };
+    const baseUrl = resolveBase(opts.baseUrl, apiKey);
+    const url = normalizeBase(baseUrl) + "/models";
+    const context = { apiKey, baseUrl };
 
     let res;
     try {
@@ -444,6 +462,7 @@
     mismatch,
     isKnownDefaultBase,
     hostOf,
+    resolveBase,
     NOQTE_BASE,
     ABAN_BASE
   };

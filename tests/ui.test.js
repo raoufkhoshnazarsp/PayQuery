@@ -251,12 +251,16 @@ function state() {
   assert.strictEqual(window.document.querySelector("#setBaseUrl").value, "https://api.aban.ai/v1");
   click(window.document.querySelector("#btnSaveSettings"));
   assert.ok(
-    await waitFor(() => state().settings.baseUrl === "https://api.aban.ai/v1", 1500),
-    "base url aligned with the key"
+    await waitFor(() => state().settings.apiKey === "sk-aban-abcdef123456", 1500),
+    "key cleaned before saving"
   );
   assert.ok(
-    await waitFor(() => state().settings.apiKey === "sk-aban-abcdef123456", 800),
-    "key cleaned before saving"
+    state().settings.baseUrl === "",
+    "endpoint left on auto so it follows the key"
+  );
+  assert.strictEqual(
+    window.QCApi.resolveBase(state().settings.baseUrl, state().settings.apiKey),
+    "https://api.aban.ai/v1"
   );
 
   // Error card shows the server detail, the hint and the fix action.

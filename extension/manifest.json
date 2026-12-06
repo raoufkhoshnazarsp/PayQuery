@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Query Copilot — Snapp Pay Commercial",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "دستیار ساخت کوئری ClickHouse برای واحد Commercial اسنپ‌پی؛ چت با حافظه، داکیومنت راهنما و الگوهای تأییدشده.",
   "minimum_chrome_version": "116",
   "permissions": [

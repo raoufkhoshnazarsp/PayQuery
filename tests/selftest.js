@@ -343,6 +343,24 @@ test("mismatch detects key/host disagreement and suggests the right base", () =>
   assert.strictEqual(api.mismatch("sk-media-xyz", "https://api.noqte.ai/v1"), null);
 });
 
+test("resolveBase follows the key family unless a custom endpoint is set", () => {
+  assert.strictEqual(api.resolveBase("", "sk-aban-x"), "https://api.aban.ai/v1");
+  assert.strictEqual(api.resolveBase("", "sk-noqte-x"), "https://api.noqte.ai/v1");
+  assert.strictEqual(api.resolveBase("", "junk"), "https://api.noqte.ai/v1");
+  assert.strictEqual(
+    api.resolveBase("https://api.noqte.ai/v1", "sk-aban-x"),
+    "https://api.aban.ai/v1"
+  );
+  assert.strictEqual(
+    api.resolveBase("https://api.aban.ai/v1", "sk-noqte-x"),
+    "https://api.noqte.ai/v1"
+  );
+  assert.strictEqual(
+    api.resolveBase("https://my-proxy.local/v1", "sk-aban-x"),
+    "https://my-proxy.local/v1"
+  );
+});
+
 /* ---------------- Store ---------------- */
 
 const memory = {};

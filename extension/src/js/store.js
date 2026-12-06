@@ -11,7 +11,7 @@
 
   const DEFAULT_SETTINGS = {
     apiKey: "",
-    baseUrl: "https://api.noqte.ai/v1",
+    baseUrl: "",
     model: "",
     temperature: 0.2,
     maxTokens: 4000,

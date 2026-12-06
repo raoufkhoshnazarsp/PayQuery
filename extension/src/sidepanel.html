@@ -12,45 +12,34 @@
         <div class="sidebar-head">
           <div class="brand">
             <span class="brand-mark">✳</span>
-            <span>Query Copilot</span>
-            <small>v1.1</small>
+            <span class="brand-name">Query Copilot</span>
+            <span class="brand-ver">1.2</span>
           </div>
           <button class="btn-new" id="btnNewChat" type="button">
-            <span>+ گفتگوی جدید</span>
+            <span class="plus">+</span>
+            <span>گفتگوی جدید</span>
             <span class="kbd">Ctrl K</span>
           </button>
           <div class="search-box">
-            <span>⌕</span>
-            <input id="sessionSearch" type="search" placeholder="جستجو در گفتگوها…" autocomplete="off" />
+            <span class="search-ico">⌕</span>
+            <input id="sessionSearch" type="search" placeholder="جستجو" autocomplete="off" />
           </div>
         </div>
+
         <div class="session-list" id="sessionList"></div>
+
         <div class="sidebar-foot">
-          <button class="side-item" id="btnPatterns" type="button">
-            <span class="ico">◆</span>
-            <span>الگوهای تأییدشده</span>
-            <span class="badge" id="patternCount">0</span>
+          <button class="icon-btn" id="btnTheme" type="button" title="تغییر تم" aria-label="تغییر تم">
+            <span id="themeIcon">◐</span>
           </button>
-          <button class="side-item" id="btnDoc" type="button">
-            <span class="ico">▤</span>
-            <span>داکومنت الگوها</span>
+          <button class="icon-btn" id="btnOpenTab" type="button" title="باز کردن در تب" aria-label="باز کردن در تب">
+            ⤢
           </button>
-          <button class="side-item" id="btnTheme" type="button">
-            <span class="ico" id="themeIcon">◐</span>
-            <span id="themeLabel">تم روشن</span>
-          </button>
-          <button class="side-item" id="btnOpenTab" type="button">
-            <span class="ico">⤢</span>
-            <span>باز کردن در تب</span>
-          </button>
-          <button class="side-item" id="btnSettings" type="button">
-            <span class="ico">⚙</span>
-            <span>تنظیمات</span>
-          </button>
-          <div class="side-meta">
-            <span id="apiDot" class="dot"></span>
+          <span class="foot-spacer"></span>
+          <span class="api-chip" title="وضعیت اتصال">
+            <span class="dot" id="apiDot"></span>
             <span id="apiState">API</span>
-          </div>
+          </span>
         </div>
       </aside>
 
@@ -59,15 +48,12 @@
       <main class="main">
         <header class="topbar">
           <button class="icon-btn" id="btnSidebar" type="button" aria-label="تاریخچه">☰</button>
-          <div class="crumbs">
-            <span class="crumb">snapp-pay</span>
-            <span class="sep">/</span>
-            <span class="crumb-strong">commercial-query</span>
-          </div>
+          <span class="topbar-title">Query Copilot</span>
           <div class="topbar-actions">
-            <button class="model-pill" id="modelPill" type="button" title="تغییر مدل">no model</button>
-            <button class="icon-btn" id="btnPatternsTop" type="button" title="الگوهای تأییدشده">◆</button>
-            <button class="icon-btn" id="btnShortcuts" type="button" title="کلیدهای میانبر">?</button>
+            <button class="model-pill" id="modelPill" type="button" title="تغییر مدل">مدل</button>
+            <button class="icon-btn has-badge" id="btnPatternsTop" type="button" title="الگوهای تأییدشده">
+              ◆<span class="count-badge" id="patternCount">0</span>
+            </button>
             <button class="icon-btn" id="btnSettingsTop" type="button" title="تنظیمات">⚙</button>
           </div>
         </header>
@@ -77,26 +63,20 @@
         </div>
 
         <div class="composer-wrap">
-          <div class="context-line">
-            <span class="ctx" id="ctxMeter">✻ context 0%</span>
-            <span class="hint" id="ctxHint">حافظهٔ دائمی · الگوهای تأییدشده فعال</span>
-          </div>
           <div class="composer">
             <span class="prompt-char" aria-hidden="true">&gt;</span>
             <textarea
               id="input"
               rows="1"
-              placeholder="توضیح بده چه کوئری‌ای می‌خواهی… مثلاً: فروش روزانهٔ ONLINE مرچنت‌های دیجیتال از ۱ تا ۵ دسامبر"
+              placeholder="چه کوئری‌ای می‌خواهی؟"
               aria-label="متن درخواست"
             ></textarea>
-            <div class="composer-actions">
-              <button class="stop-btn hidden" id="btnStop" type="button">■ توقف</button>
-              <button class="send-btn" id="btnSend" type="button" title="ارسال (Enter)">↵</button>
-            </div>
+            <button class="stop-btn hidden" id="btnStop" type="button" title="توقف">■</button>
+            <button class="send-btn" id="btnSend" type="button" title="ارسال">↑</button>
           </div>
-          <div class="statusbar">
-            <span class="sb-right" id="statusHint">Enter ارسال · Shift+Enter خط جدید · Esc توقف</span>
-            <span id="statusLeft">sql · clickhouse · toman</span>
+          <div class="composer-foot">
+            <span id="ctxMeter">context 0%</span>
+            <span id="statusHint">Enter ارسال · Shift+Enter خط جدید</span>
           </div>
         </div>
       </main>
@@ -106,47 +86,29 @@
     <div class="overlay hidden" id="settingsOverlay" role="dialog" aria-modal="true" aria-label="تنظیمات">
       <div class="dialog wide">
         <div class="dialog-head">
-          <span class="dh-ico">⚙</span>
-          <span>تنظیمات</span>
-          <span class="dh-sub">اتصال، رفتار، ادیتور و داده‌ها</span>
+          <span class="dh-title">تنظیمات</span>
           <button class="dh-close" data-close="settingsOverlay" type="button">×</button>
         </div>
         <div class="dialog-body">
-          <div class="section-title">اتصال API نقطه</div>
+          <div class="section-title">اتصال</div>
+
           <div class="field">
             <label for="setApiKey">کلید API <span class="req">*</span></label>
             <div class="row">
-              <input class="input" id="setApiKey" type="password" dir="ltr" placeholder="sk-noqte-…" autocomplete="off" />
+              <input class="input" id="setApiKey" type="password" dir="ltr" placeholder="sk-…" autocomplete="off" />
               <button class="btn btn-sm" id="btnToggleKey" type="button">نمایش</button>
-            </div>
-            <div class="help">
-              کلید باید با <code dir="ltr">sk-noqte-</code> شروع شود (از پنل نقطه → تنظیمات → API).
-              کلید <code dir="ltr">sk-media-</code> از صفحهٔ Media API فقط برای ساخت عکس و ویدیو کار می‌کند، نه چت.
-              کلید فقط در حافظهٔ همین مرورگر ذخیره می‌شود.
             </div>
             <div class="inline-status" id="keyStatus"></div>
             <details class="help-details">
               <summary>کلید درست را از کجا بگیرم؟</summary>
-              <ol>
-                <li>پنل نقطه ← تنظیمات حساب ← بخش API ← ساخت کلید. کلید با <code dir="ltr">sk-noqte-</code> شروع می‌شود و فقط یک‌بار نمایش داده می‌شود.</li>
-                <li>کلید <code dir="ltr">sk-media-</code> که در صفحهٔ Media API ساخته می‌شود فقط برای عکس، ویدیو و موسیقی است و برای چت کار نمی‌کند.</li>
-                <li>اگر بخش API را در پنل نمی‌بینی، پلن فعلی دسترسی API ندارد؛ API در اشتراک Pro فعال است.</li>
-                <li>کلید را کامل و بدون فاصله یا گیومه بچسبان؛ افزونه خودش فاصله و <code dir="ltr">Bearer</code> اضافه را پاک می‌کند.</li>
-              </ol>
+              <ul>
+                <li>کلید <code dir="ltr">sk-noqte-…</code> از پنل نقطه (تنظیمات حساب ← API).</li>
+                <li>کلید <code dir="ltr">sk-aban-…</code> از پنل aban؛ روی <code dir="ltr">api.aban.ai</code> کار می‌کند و افزونه خودش آدرس را تنظیم می‌کند.</li>
+                <li>کلید <code dir="ltr">sk-media-…</code> فقط برای عکس و ویدیوست و برای چت کار نمی‌کند.</li>
+              </ul>
             </details>
           </div>
-          <div class="field">
-            <label for="setBaseUrl">Base URL</label>
-            <div class="row">
-              <input class="input" id="setBaseUrl" type="text" dir="ltr" placeholder="https://api.noqte.ai/v1" />
-              <button class="btn btn-sm" id="btnFixBase" type="button" title="آدرس را با نوع کلید هم‌تراز کن">اصلاح خودکار</button>
-            </div>
-            <div class="help">
-              درخواست به <code dir="ltr">{Base URL}/chat/completions</code> می‌رود.
-              کلید <code dir="ltr">sk-noqte-</code> روی <code dir="ltr">https://api.noqte.ai/v1</code> و کلید
-              <code dir="ltr">sk-aban-</code> روی <code dir="ltr">https://api.aban.ai/v1</code>.
-            </div>
-          </div>
+
           <div class="field">
             <label for="setModel">مدل <span class="req">*</span></label>
             <div class="row">
@@ -156,79 +118,93 @@
             </div>
             <div class="inline-status" id="modelStatus"></div>
           </div>
+
           <div class="row">
             <button class="btn btn-sm" id="btnTestApi" type="button">تست اتصال</button>
             <span class="inline-status" id="apiTestStatus"></span>
           </div>
           <div class="inline-status" id="apiTestDetail" dir="auto"></div>
 
-          <div class="section-title">رفتار دستیار</div>
+          <details class="group">
+            <summary>پیشرفته: آدرس API</summary>
+            <div class="field" style="margin-top: 10px">
+              <label for="setBaseUrl">Base URL</label>
+              <div class="row">
+                <input class="input" id="setBaseUrl" type="text" dir="ltr" placeholder="خودکار بر اساس کلید" />
+                <button class="btn btn-sm" id="btnFixBase" type="button">اصلاح خودکار</button>
+              </div>
+              <div class="help">
+                اگر خالی بماند، از نوع کلید انتخاب می‌شود:
+                <code dir="ltr">sk-noqte-</code> → <code dir="ltr">api.noqte.ai/v1</code> ·
+                <code dir="ltr">sk-aban-</code> → <code dir="ltr">api.aban.ai/v1</code>
+              </div>
+            </div>
+          </details>
+
+          <div class="section-title">رفتار</div>
           <div class="row">
-            <div class="field" style="flex: 1; min-width: 120px">
+            <div class="field compact">
               <label for="setMaxTokens">حداکثر توکن پاسخ</label>
               <input class="input" id="setMaxTokens" type="number" min="512" max="32000" step="256" dir="ltr" />
             </div>
-            <div class="field" style="flex: 1; min-width: 120px">
-              <label for="setContextLimit">پنجرهٔ کانتکست مدل</label>
+            <div class="field compact">
+              <label for="setContextLimit">پنجرهٔ کانتکست</label>
               <input class="input" id="setContextLimit" type="number" min="8000" max="1000000" step="1000" dir="ltr" />
-              <div class="help">برای راهنمای کامل، ۳۲٬۰۰۰ یا بیشتر توصیه می‌شود.</div>
             </div>
           </div>
-          <div class="field">
-            <label class="check"><input id="setStreaming" type="checkbox" /> پاسخ زنده (streaming)</label>
-            <label class="check"><input id="setShowLint" type="checkbox" /> نمایش هشدارهای کیفیت زیر کوئری</label>
-            <label class="check"><input id="setAutoPaste" type="checkbox" /> چسباندن خودکار کوئری در ادیتور هنگام «اجرا»</label>
+          <div class="field checks">
+            <label class="check"><input id="setStreaming" type="checkbox" /> پاسخ زنده</label>
+            <label class="check"><input id="setShowLint" type="checkbox" /> هشدار کیفیت کوئری</label>
+            <label class="check"><input id="setAutoPaste" type="checkbox" /> چسباندن خودکار در ادیتور</label>
           </div>
-          <div class="field">
-            <label for="setCustomInstructions">دستور اضافه برای مدل (اختیاری)</label>
-            <textarea class="textarea" id="setCustomInstructions" placeholder="مثلاً: همیشه نام اکانت منیجر را هم برگردان."></textarea>
-            <div class="help">این متن بعد از قواعد سخت و قبل از راهنما به مدل داده می‌شود.</div>
-          </div>
+          <details class="group">
+            <summary>دستور اضافه برای مدل</summary>
+            <div class="field" style="margin-top: 10px">
+              <textarea class="textarea" id="setCustomInstructions" placeholder="مثلاً: همیشه نام اکانت منیجر را هم برگردان."></textarea>
+            </div>
+          </details>
 
-          <div class="section-title">اجرای کوئری</div>
+          <div class="section-title">ادیتور SQL</div>
           <div class="field">
-            <label for="setEditorUrl">نشانی ادیتور SQL</label>
+            <label for="setEditorUrl">نشانی ادیتور</label>
             <input class="input" id="setEditorUrl" type="text" dir="ltr" placeholder="https://…/sql-editor" />
-            <div class="help">
-              دکمهٔ «اجرا» کوئری را در کلیپ‌بورد می‌گذارد، این صفحه را باز می‌کند و در صورت امکان داخل ادیتور می‌چسباند.
-              اگر خالی بماند، تب فعال همان لحظه استفاده می‌شود.
-            </div>
+            <div class="help">دکمهٔ «اجرا» کوئری را کپی می‌کند، این صفحه را باز می‌کند و در صورت امکان داخل ادیتور می‌چسباند.</div>
           </div>
           <div class="row">
-            <button class="btn btn-sm" id="btnGrantEditor" type="button">اجازهٔ دسترسی به ادیتور</button>
+            <button class="btn btn-sm" id="btnGrantEditor" type="button">اجازهٔ دسترسی</button>
             <span class="inline-status" id="permStatus"></span>
           </div>
 
-          <div class="section-title">ظاهر</div>
-          <div class="field" style="max-width: 220px">
-            <label for="setTheme">تم</label>
-            <select class="select" id="setTheme">
-              <option value="dark">تاریک (پیش‌فرض)</option>
-              <option value="light">روشن</option>
-            </select>
-          </div>
-
-          <div class="section-title">داکومنت و داده‌ها</div>
-          <div class="row" style="margin-bottom: 8px">
-            <button class="btn btn-sm" id="btnDownloadPlaybook" type="button">دانلود راهنمای مرجع</button>
-            <button class="btn btn-sm" id="btnDownloadPatterns" type="button">دانلود داکومنت الگوها</button>
-            <button class="btn btn-sm" id="btnDownloadMerged" type="button">دانلود نسخهٔ ادغام‌شده</button>
-          </div>
+          <div class="section-title">نمایش و داده‌ها</div>
           <div class="row">
-            <button class="btn btn-sm" id="btnExportAll" type="button">خروجی JSON همهٔ داده‌ها</button>
+            <div class="field compact" style="min-width: 160px">
+              <label for="setTheme">تم</label>
+              <select class="select" id="setTheme">
+                <option value="dark">تاریک</option>
+                <option value="light">روشن</option>
+              </select>
+            </div>
+            <button class="btn btn-sm" id="btnShortcuts" type="button">کلیدهای میانبر</button>
+          </div>
+          <div class="row" style="margin-top: 10px">
+            <button class="btn btn-sm" id="btnDownloadPlaybook" type="button">راهنمای مرجع</button>
+            <button class="btn btn-sm" id="btnDownloadPatterns" type="button">داکومنت الگوها</button>
+            <button class="btn btn-sm" id="btnDownloadMerged" type="button">نسخهٔ ادغام‌شده</button>
+          </div>
+          <div class="row" style="margin-top: 8px">
+            <button class="btn btn-sm" id="btnExportAll" type="button">خروجی JSON</button>
             <button class="btn btn-sm" id="btnImportAll" type="button">ورود JSON</button>
             <input class="hidden" id="importFile" type="file" accept="application/json,.json" />
+            <span class="foot-spacer"></span>
+            <button class="btn btn-sm btn-danger" id="btnResetAll" type="button">پاک کردن داده‌ها</button>
           </div>
-          <p class="note" style="margin-top: 10px">
-            گفتگوها، الگوها و تنظیمات فقط در همین مرورگر ذخیره می‌شوند. برای پشتیبان‌گیری از JSON استفاده کن.
-          </p>
-          <button class="btn btn-sm btn-danger" id="btnResetAll" type="button">پاک کردن همهٔ گفتگوها و الگوها</button>
+          <p class="note" style="margin-top: 10px">همهٔ داده‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
         </div>
         <div class="dialog-foot">
           <span class="inline-status" id="settingsStatus"></span>
           <span class="spacer"></span>
           <button class="btn" data-close="settingsOverlay" type="button">بستن</button>
-          <button class="btn btn-primary" id="btnSaveSettings" type="button">ذخیرهٔ تنظیمات</button>
+          <button class="btn btn-primary" id="btnSaveSettings" type="button">ذخیره</button>
         </div>
       </div>
     </div>
@@ -237,19 +213,19 @@
     <div class="overlay hidden" id="patternsOverlay" role="dialog" aria-modal="true" aria-label="الگوهای تأییدشده">
       <div class="dialog wide">
         <div class="dialog-head">
-          <span class="dh-ico">◆</span>
-          <span>الگوهای تأییدشده</span>
-          <span class="dh-sub" id="patternsSub">داکومنت زندهٔ افزونه</span>
+          <span class="dh-title">الگوهای تأییدشده</span>
+          <span class="dh-sub" id="patternsSub"></span>
           <button class="dh-close" data-close="patternsOverlay" type="button">×</button>
         </div>
         <div class="dialog-body">
           <p class="note">
-            هر کوئری که با «✓ تأیید و ذخیره» ثبت کنی، به داکومنت الگوها اضافه می‌شود و از درخواست بعدی به مدل داده می‌شود.
+            هر کوئری که «تأیید» کنی اینجا ثبت می‌شود و در درخواست‌های بعدی به مدل داده می‌شود.
           </p>
           <div class="pattern-toolbar">
-            <input class="input" id="patternSearch" type="search" placeholder="جستجو در عنوان، برچسب یا SQL…" />
-            <button class="btn btn-sm" id="btnCopyDoc" type="button">کپی داکومنت</button>
-            <button class="btn btn-sm" id="btnDownloadPatterns2" type="button">دانلود .md</button>
+            <input class="input" id="patternSearch" type="search" placeholder="جستجو…" />
+            <button class="btn btn-sm" id="btnDoc" type="button">داکومنت</button>
+            <button class="btn btn-sm" id="btnCopyDoc" type="button">کپی</button>
+            <button class="btn btn-sm" id="btnDownloadPatterns2" type="button">↓ .md</button>
           </div>
           <div class="pattern-list" id="patternList"></div>
         </div>
@@ -265,38 +241,37 @@
     <div class="overlay hidden" id="approveOverlay" role="dialog" aria-modal="true" aria-label="تأیید و ذخیرهٔ کوئری">
       <div class="dialog">
         <div class="dialog-head">
-          <span class="dh-ico">✓</span>
-          <span>تأیید و ذخیره در داکومنت</span>
+          <span class="dh-title">تأیید و ذخیره</span>
           <span class="dh-sub">فقط اگر کوئری درست است</span>
           <button class="dh-close" data-close="approveOverlay" type="button">×</button>
         </div>
         <div class="dialog-body">
           <div class="field">
-            <label for="appTitle">عنوان الگو <span class="req">*</span></label>
+            <label for="appTitle">عنوان <span class="req">*</span></label>
             <input class="input" id="appTitle" type="text" maxlength="120" />
           </div>
           <div class="field">
-            <label for="appTags">برچسب‌ها (با ویرگول جدا کن)</label>
+            <label for="appTags">برچسب‌ها</label>
             <input class="input" id="appTags" type="text" dir="auto" placeholder="فروش روزانه، مرچنت، ONLINE" />
           </div>
           <div class="field">
-            <label for="appNotes">توضیح / نکتهٔ مهم</label>
-            <textarea class="textarea" id="appNotes" placeholder="مثلاً: این شکل ستون‌بندی را مدیر تأیید کرده؛ همیشه created_date ست شود."></textarea>
+            <label for="appNotes">توضیح</label>
+            <textarea class="textarea" id="appNotes" placeholder="نکته‌ای که باید در کوئری‌های بعدی حفظ شود…"></textarea>
           </div>
-          <div class="section-title">پیش‌نمایش کوئری</div>
+          <div class="section-title">پیش‌نمایش</div>
           <div class="approve-sql"><pre id="appSql"></pre></div>
           <div class="inline-status" id="appParams"></div>
           <div class="similar-box hidden" id="appSimilar">
-            <span class="sb-title">الگوی مشابه پیدا شد</span>
+            <span class="sb-title">الگوی مشابه</span>
             <span id="appSimilarText"></span>
-            <button class="btn btn-sm" id="btnApproveUpdate" type="button">به‌روزرسانی آن الگو</button>
+            <button class="btn btn-sm" id="btnApproveUpdate" type="button">به‌روزرسانی</button>
           </div>
         </div>
         <div class="dialog-foot">
           <span class="inline-status" id="approveStatus"></span>
           <span class="spacer"></span>
           <button class="btn" data-close="approveOverlay" type="button">انصراف</button>
-          <button class="btn btn-primary" id="btnApproveSave" type="button">ذخیره در داکومنت</button>
+          <button class="btn btn-primary" id="btnApproveSave" type="button">ذخیره</button>
         </div>
       </div>
     </div>
@@ -305,15 +280,14 @@
     <div class="overlay hidden" id="docOverlay" role="dialog" aria-modal="true" aria-label="داکومنت الگوها">
       <div class="dialog wide">
         <div class="dialog-head">
-          <span class="dh-ico">▤</span>
-          <span>learned-patterns.md</span>
-          <span class="dh-sub">داکومنت تولیدشده از الگوهای تأییدشده</span>
+          <span class="dh-title">learned-patterns.md</span>
+          <span class="dh-sub">داکومنت تولیدشده</span>
           <button class="dh-close" data-close="docOverlay" type="button">×</button>
         </div>
         <div class="dialog-body">
           <div class="row" style="margin-bottom: 10px">
-            <button class="btn btn-sm" id="btnDocDownload" type="button">دانلود .md</button>
-            <button class="btn btn-sm" id="btnDocCopy" type="button">کپی کامل</button>
+            <button class="btn btn-sm" id="btnDocDownload" type="button">دانلود</button>
+            <button class="btn btn-sm" id="btnDocCopy" type="button">کپی</button>
             <span class="inline-status" id="docStatus"></span>
           </div>
           <div class="md" id="docPreview"></div>
@@ -327,35 +301,30 @@
 
     <!-- ===================== Shortcuts ===================== -->
     <div class="overlay hidden" id="shortcutsOverlay" role="dialog" aria-modal="true" aria-label="کلیدهای میانبر">
-      <div class="dialog" style="max-width: 460px">
+      <div class="dialog" style="max-width: 440px">
         <div class="dialog-head">
-          <span class="dh-ico">?</span>
-          <span>کلیدهای میانبر</span>
+          <span class="dh-title">کلیدهای میانبر</span>
           <button class="dh-close" data-close="shortcutsOverlay" type="button">×</button>
         </div>
         <div class="dialog-body">
           <div class="kbd-grid">
-            <span class="k">Enter</span><span>ارسال پیام</span>
+            <span class="k">Enter</span><span>ارسال</span>
             <span class="k">Shift + Enter</span><span>خط جدید</span>
-            <span class="k">Esc</span><span>توقف پاسخ / بستن پنجره</span>
+            <span class="k">Esc</span><span>توقف یا بستن</span>
             <span class="k">Ctrl + K</span><span>گفتگوی جدید</span>
-            <span class="k">Ctrl + F</span><span>جستجو در تاریخچه</span>
+            <span class="k">Ctrl + F</span><span>جستجو</span>
             <span class="k">Ctrl + Shift + C</span><span>کپی آخرین کوئری</span>
-            <span class="k">↑</span><span>ویرایش آخرین پیام (وقتی ورودی خالی است)</span>
+            <span class="k">↑</span><span>ویرایش پیام قبلی</span>
           </div>
-          <p class="note" style="margin-top: 14px">
-            دکمهٔ «اجرا» ابتدا کوئری را کپی می‌کند، سپس ادیتور SQL را باز می‌کند و در صورت شناسایی کادر متن، خودش می‌چسباند.
-          </p>
         </div>
       </div>
     </div>
 
     <!-- ===================== Confirm ===================== -->
     <div class="overlay hidden" id="confirmOverlay" role="dialog" aria-modal="true" aria-label="تأیید">
-      <div class="dialog" style="max-width: 430px">
+      <div class="dialog" style="max-width: 400px">
         <div class="dialog-head">
-          <span class="dh-ico">!</span>
-          <span id="confirmTitle">تأیید</span>
+          <span class="dh-title" id="confirmTitle">تأیید</span>
           <button class="dh-close" data-close="confirmOverlay" type="button">×</button>
         </div>
         <div class="dialog-body">

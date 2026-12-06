@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Query Copilot — پیش‌نمایش طراحی</title>
+    <title>Query Copilot — پیش‌نمایش</title>
     <link rel="stylesheet" href="extension/src/css/sidepanel.css" />
   </head>
   <body>
@@ -12,94 +12,71 @@
         <div class="sidebar-head">
           <div class="brand">
             <span class="brand-mark">✳</span>
-            <span>Query Copilot</span>
-            <small>v1.0</small>
+            <span class="brand-name">Query Copilot</span>
+            <span class="brand-ver">1.2</span>
           </div>
           <button class="btn-new" type="button">
-            <span>+ گفتگوی جدید</span>
-            <span class="kbd">Ctrl K</span>
+            <span class="plus">+</span>
+            <span>گفتگوی جدید</span>
+            <span class="kbd">⌘K</span>
           </button>
           <div class="search-box">
-            <span>⌕</span>
-            <input type="search" placeholder="جستجو در گفتگوها…" />
+            <span class="search-ico">⌕</span>
+            <input type="search" placeholder="جستجو" />
           </div>
         </div>
+
         <div class="session-list">
           <div class="session-group-label">امروز</div>
           <div class="session-item active">
-            <span class="sess-mark">▸</span>
+            <span class="sess-mark"></span>
             <div class="sess-main">
               <div class="sess-title">فروش روزانه به تفکیک مرچنت</div>
-              <div class="sess-time">13:24 · 4 پیام</div>
+              <div class="sess-time">13:24</div>
             </div>
           </div>
           <div class="session-item">
-            <span class="sess-mark">▸</span>
+            <span class="sess-mark"></span>
             <div class="sess-main">
-              <div class="sess-title">سهم تجمعی ساعتی ۲۸ نوامبر</div>
-              <div class="sess-time">11:08 · 6 پیام</div>
+              <div class="sess-title">سهم تجمعی ساعتی</div>
+              <div class="sess-time">11:08</div>
             </div>
           </div>
           <div class="session-group-label">دیروز</div>
           <div class="session-item">
-            <span class="sess-mark">▸</span>
+            <span class="sess-mark"></span>
             <div class="sess-main">
               <div class="sess-title">تفکیک Payment Method با AOV</div>
-              <div class="sess-time">18:41 · 8 پیام</div>
+              <div class="sess-time">18:41</div>
             </div>
           </div>
           <div class="session-item">
-            <span class="sess-mark">▸</span>
+            <span class="sess-mark"></span>
             <div class="sess-main">
-              <div class="sess-title">درصد تحقق تارگت ورتیکال‌ها</div>
-              <div class="sess-time">16:02 · 12 پیام</div>
-            </div>
-          </div>
-          <div class="session-group-label">۷ روز اخیر</div>
-          <div class="session-item">
-            <span class="sess-mark">▸</span>
-            <div class="sess-main">
-              <div class="sess-title">مرچنت‌های بدون تطبیق در دیکشنری</div>
-              <div class="sess-time">۱۴ آذر · 5 پیام</div>
+              <div class="sess-title">درصد تحقق تارگت</div>
+              <div class="sess-time">16:02</div>
             </div>
           </div>
         </div>
+
         <div class="sidebar-foot">
-          <button class="side-item" type="button">
-            <span class="ico">◆</span><span>الگوهای تأییدشده</span><span class="badge">7</span>
-          </button>
-          <button class="side-item" type="button">
-            <span class="ico">▤</span><span>داکومنت الگوها</span>
-          </button>
-          <button class="side-item" type="button">
-            <span class="ico">◐</span><span>تم روشن</span>
-          </button>
-          <button class="side-item" type="button">
-            <span class="ico">⤢</span><span>باز کردن در تب</span>
-          </button>
-          <button class="side-item" type="button">
-            <span class="ico">⚙</span><span>تنظیمات</span>
-          </button>
-          <div class="side-meta">
-            <span class="dot ok"></span>
-            <span>API ready</span>
-          </div>
+          <button class="icon-btn" id="previewTheme" type="button" title="تغییر تم">◐</button>
+          <button class="icon-btn" type="button" title="باز کردن در تب">⤢</button>
+          <span class="foot-spacer"></span>
+          <span class="api-chip"><span class="dot ok"></span><span>API ready</span></span>
         </div>
       </aside>
 
       <main class="main">
         <header class="topbar">
           <button class="icon-btn" type="button" aria-label="تاریخچه">☰</button>
-          <div class="crumbs">
-            <span class="crumb">snapp-pay</span>
-            <span class="sep">/</span>
-            <span class="crumb-strong">commercial-query</span>
-          </div>
+          <span class="topbar-title">Query Copilot</span>
           <div class="topbar-actions">
-            <button class="model-pill" type="button">noqte-chat</button>
-            <button class="icon-btn" type="button" title="الگوهای تأییدشده">◆</button>
-            <button class="icon-btn" type="button" title="کلیدهای میانبر">?</button>
-            <button class="icon-btn" id="previewTheme" type="button" title="تغییر تم">◐</button>
+            <button class="model-pill" type="button">noqte-1.2</button>
+            <button class="icon-btn has-badge" type="button" title="الگوهای تأییدشده">
+              ◆<span class="count-badge">7</span>
+            </button>
+            <button class="icon-btn" type="button" title="تنظیمات">⚙</button>
           </div>
         </header>
 
@@ -116,26 +93,25 @@
               <div class="msg-marker">⏺</div>
               <div class="msg-body">
                 <div class="md">
-                  <p>
-                    این کوئری فروش روزانه را با بازهٔ نیمه‌باز و دیکشنری تک‌ردیفی می‌سازد؛ مبالغ تومان هستند.
-                  </p>
+                  <p>این کوئری فروش روزانه را با بازهٔ نیمه‌باز و دیکشنری تک‌ردیفی می‌سازد؛ مبالغ تومان هستند.</p>
                 </div>
 
                 <div class="sql-card">
                   <div class="sql-head">
                     <div class="sql-title">
-                      <span class="sql-lang">sql</span>
-                      <span class="sql-sub">clickhouse · 13 lines</span>
+                      <span class="sql-lang">SQL</span>
+                      <span class="sql-sub">15 خط</span>
                     </div>
+                    <span class="lint-item ok" title="چک‌لیست کیفیت پاس شد">✓</span>
                     <div class="sql-actions">
                       <button class="chip" type="button"><span class="c-ico">⧉</span>کپی</button>
                       <button class="chip" type="button"><span class="c-ico">▶</span>اجرا</button>
-                      <button class="chip primary" type="button"><span class="c-ico">✓</span>تأیید و ذخیره</button>
-                      <button class="chip" type="button" title="دانلود .sql"><span class="c-ico">↓</span></button>
+                      <button class="chip primary" type="button"><span class="c-ico">✓</span>تأیید</button>
+                      <button class="chip" type="button" title="دانلود"><span class="c-ico">↓</span></button>
                     </div>
                   </div>
                   <div class="sql-body" dir="ltr">
-                    <pre class="sql-gutter" id="previewGutter">1
+                    <pre class="sql-gutter" id="pvGutter">1
 2
 3
 4
@@ -143,33 +119,38 @@
 6
 7
 8
-9</pre>
-                    <pre class="sql-code" id="previewCode">WITH cd AS (
-    SELECT vid, any(merchant_name) AS merchant_name
-    FROM (SELECT toUInt64(venture_id) AS vid, merchant_name FROM minio_db.commercial_data)
-    GROUP BY vid
-)
-SELECT toDate(O.registered_date) AS `Date`, CD.merchant_name AS `Merchant Name`,
-    uniqExact(O.id) AS `Order`, round(sum(O.amount) / 10, 2) AS `GMV_Toman`
-FROM fms_credit.tbl_order O LEFT JOIN cd CD ON CD.vid = toUInt64(O.venture_id)
-WHERE O.status = 'SETTLE' AND O.merchant_type = 'ONLINE'
+9
+10
+11
+12
+13
+14
+15</pre>
+                    <pre class="sql-code" id="pvCode">WITH cd AS (SELECT vid, any(merchant_name) AS merchant_name FROM (SELECT toUInt64(venture_id) AS vid, merchant_name FROM minio_db.commercial_data) GROUP BY vid)
+SELECT
+    toString(toDate(O.registered_date)) AS `تاریخ`,
+    CD.merchant_name AS `نام مرچنت`,
+    uniqExact(O.id) AS `تعداد سفارش`,
+    round(sum(O.amount) / 10, 2) AS `GMV_Toman`
+FROM fms_credit.tbl_order O
+LEFT JOIN cd CD ON CD.vid = toUInt64(O.venture_id)
+WHERE O.status = 'SETTLE'
+AND O.merchant_type = 'ONLINE'
 AND O.created_date >= '2026-12-01'
-AND O.registered_date >= toDate('2026-12-01') AND O.registered_date < toDate('2026-12-06')
-GROUP BY `Date`, CD.merchant_name
-ORDER BY `Date`, `GMV_Toman` DESC;</pre>
-                  </div>
-                  <div class="sql-lint" id="previewLint">
-                    <span class="lint-item ok">✓ چک‌لیست کیفیت پاس شد</span>
+AND O.registered_date >= toDate('2026-12-01')
+AND O.registered_date < toDate('2026-12-06')
+GROUP BY `تاریخ`, CD.merchant_name
+ORDER BY `تاریخ`, `GMV_Toman` DESC;</pre>
                   </div>
                 </div>
 
                 <div class="md">
-                  <p>بازهٔ تاریخ نیمه‌باز است؛ فیلتر اضافه‌ای جز ONLINE اعمال نشد.</p>
+                  <p>بازه نیمه‌باز است و فیلتر دیگری جز ONLINE اعمال نشد.</p>
                 </div>
 
                 <div class="msg-meta">
-                  <span dir="ltr">noqte-chat</span><span>·</span><span>4.2s</span><span>·</span
-                  ><span>812 chars</span><span>·</span><span>340 tok</span>
+                  <span dir="ltr">noqte-1.2</span><span>·</span><span>4.2s</span><span>·</span
+                  ><span>812 chars</span>
                 </div>
               </div>
             </div>
@@ -177,23 +158,14 @@ ORDER BY `Date`, `GMV_Toman` DESC;</pre>
         </div>
 
         <div class="composer-wrap">
-          <div class="context-line">
-            <span class="ctx">✻ context 11%</span>
-            <span class="hint">حافظهٔ دائمی · الگوهای تأییدشده فعال</span>
-          </div>
           <div class="composer">
             <span class="prompt-char" aria-hidden="true">&gt;</span>
-            <textarea
-              rows="1"
-              placeholder="توضیح بده چه کوئری‌ای می‌خواهی… مثلاً: سهم ساعتی ۲۸ نوامبر بدون POSTPAID"
-            ></textarea>
-            <div class="composer-actions">
-              <button class="send-btn" type="button" title="ارسال">↵</button>
-            </div>
+            <textarea rows="1" placeholder="چه کوئری‌ای می‌خواهی؟"></textarea>
+            <button class="send-btn" type="button" title="ارسال">↑</button>
           </div>
-          <div class="statusbar">
-            <span class="sb-right">Enter ارسال · Shift+Enter خط جدید · Esc توقف</span>
-            <span>sql · clickhouse · toman</span>
+          <div class="composer-foot">
+            <span>context 11%</span>
+            <span>Enter ارسال · Shift+Enter خط جدید</span>
           </div>
         </div>
       </main>
@@ -206,39 +178,19 @@ ORDER BY `Date`, `GMV_Toman` DESC;</pre>
     <script src="extension/src/js/sql.js"></script>
     <script>
       (function () {
-        var code = document.getElementById("previewCode");
+        var code = document.getElementById("pvCode");
         var sql = code.textContent;
         code.innerHTML = window.QCSql.highlightSql(sql);
         var count = window.QCSql.countLines(sql);
-        document.getElementById("previewGutter").textContent = Array.from(
+        document.getElementById("pvGutter").textContent = Array.from(
           { length: count },
           function (_v, i) {
             return i + 1;
           }
         ).join("\n");
-        var issues = window.QCSql.lintSql(sql);
-        var lint = document.getElementById("previewLint");
-        if (issues.length) {
-          lint.innerHTML = issues
-            .map(function (issue) {
-              return (
-                '<span class="lint-item ' +
-                issue.level +
-                '">' +
-                (issue.level === "warn" ? "!" : issue.level === "error" ? "✕" : "i") +
-                " " +
-                issue.message +
-                "</span>"
-              );
-            })
-            .join("");
-        }
         document.getElementById("previewTheme").addEventListener("click", function () {
           var root = document.documentElement;
-          root.setAttribute(
-            "data-theme",
-            root.getAttribute("data-theme") === "dark" ? "light" : "dark"
-          );
+          root.setAttribute("data-theme", root.getAttribute("data-theme") === "dark" ? "light" : "dark");
         });
       })();
     </script>
