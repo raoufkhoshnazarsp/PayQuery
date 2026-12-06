@@ -66,6 +66,8 @@
   function extractContent(json) {
     if (!json) return "";
     if (typeof json.output_text === "string") return json.output_text;
+    if (Array.isArray(json.content)) return contentToText(json.content);
+    if (typeof json.completion === "string") return json.completion;
     const choice = json.choices && json.choices[0];
     if (!choice) return "";
     return contentToText(choice.message && choice.message.content) || contentToText(choice.text);
@@ -73,6 +75,10 @@
 
   function extractDelta(json) {
     if (!json) return "";
+    if (json.type === "content_block_delta" && json.delta && typeof json.delta.text === "string") {
+      return json.delta.text;
+    }
+    if (json.delta && typeof json.delta.text === "string") return json.delta.text;
     const choice = json.choices && json.choices[0];
     if (!choice) return "";
     return contentToText(choice.delta && choice.delta.content) || contentToText(choice.text);

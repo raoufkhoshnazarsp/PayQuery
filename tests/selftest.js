@@ -277,6 +277,8 @@ test("api.extractContent handles string, array parts and output_text", () => {
     "ab"
   );
   assert.strictEqual(api.extractContent({ output_text: "direct" }), "direct");
+  assert.strictEqual(api.extractContent({ content: [{ type: "text", text: "anthropic" }] }), "anthropic");
+  assert.strictEqual(api.extractContent({ completion: "legacy" }), "legacy");
   assert.strictEqual(api.extractContent({}), "");
 });
 
