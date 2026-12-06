@@ -389,11 +389,21 @@
       html +=
         '<div class="msg-error"><div class="err-head">خطا</div><div>' +
         escapeHtml(meta.error) +
-        '</div><div class="err-actions">' +
+        "</div>" +
+        (meta.hint ? '<div class="err-hint">' + escapeHtml(meta.hint) + "</div>" : "") +
+        (meta.detail && meta.detail !== meta.error
+          ? '<div class="err-detail" dir="auto">پاسخ سرور: ' + escapeHtml(meta.detail) + "</div>"
+          : "") +
+        '<div class="err-actions">' +
         '<button class="chip" type="button" data-action="retry-msg" data-id="' +
         message.id +
         '">↻ تلاش دوباره</button>' +
         '<button class="chip" type="button" data-action="open-settings">تنظیمات API</button>' +
+        (meta.suggestedBaseUrl
+          ? '<button class="chip primary" type="button" data-action="fix-base" data-url="' +
+            escapeHtml(meta.suggestedBaseUrl) +
+            '">اصلاح خودکار آدرس</button>'
+          : "") +
         "</div></div>";
     }
     if (!streaming) html += metaHtml(message);
@@ -851,6 +861,11 @@
         assistant.meta.durationMs = Date.now() - assistant.meta.startedAt;
       } else {
         assistant.meta.error = (error && error.message) || "خطای نامشخص در ارتباط با API.";
+        if (error && error.detail) assistant.meta.detail = error.detail;
+        if (error && error.hint) assistant.meta.hint = error.hint;
+        if (error && error.suggestedBaseUrl) {
+          assistant.meta.suggestedBaseUrl = error.suggestedBaseUrl;
+        }
       }
     } finally {
       S.streaming = null;
@@ -903,6 +918,21 @@
 
     els.input.value = "";
     autoResize();
+    renderAll();
+    await requestAssistant(session);
+  }
+
+  async function retryLastError(session) {
+    if (!session || S.streaming) return;
+    const failed = session.messages
+      .slice()
+      .reverse()
+      .find((message) => message.role === "assistant" && message.meta && message.meta.error);
+    if (!failed) return;
+    const index = session.messages.findIndex((message) => message.id === failed.id);
+    if (index === -1) return;
+    session.messages.splice(index, 1);
+    await QCStore.updateSession(session.id, { messages: session.messages });
     renderAll();
     await requestAssistant(session);
   }
@@ -1056,6 +1086,21 @@
   /* Settings                                                           */
   /* ------------------------------------------------------------------ */
 
+  function updateKeyStatus() {
+    const raw = els.setApiKey.value;
+    const info = window.QCApi.detectKey(raw);
+    const key = window.QCApi.cleanKey(raw);
+    const parts = [info.message];
+    if (key) parts.push("(" + window.QCApi.maskKey(key) + ")");
+    const fix = window.QCApi.mismatch(key, els.setBaseUrl.value.trim());
+    if (fix) {
+      parts.push("آدرس فعلی " + fix.currentHost + " است؛ باید " + fix.wantedHost + " باشد.");
+    }
+    els.keyStatus.textContent = parts.join(" ");
+    els.keyStatus.className =
+      "inline-status " + (info.level === "ok" ? "ok" : info.level === "err" ? "err" : "");
+  }
+
   function fillSettingsForm() {
     const settings = S.settings;
     els.setApiKey.value = settings.apiKey || "";
@@ -1071,6 +1116,8 @@
     els.setTheme.value = settings.theme === "light" ? "light" : "dark";
     els.apiTestStatus.textContent = "";
     els.apiTestStatus.className = "inline-status";
+    els.apiTestDetail.textContent = "";
+    updateKeyStatus();
     els.modelStatus.textContent = "";
     els.settingsStatus.textContent = "";
     updatePermStatus();
@@ -1108,10 +1155,26 @@
   }
 
   async function saveSettings() {
-    const apiKey = els.setApiKey.value.trim();
-    const baseUrl = els.setBaseUrl.value.trim() || "https://api.noqte.ai/v1";
+    const apiKey = window.QCApi.cleanKey(els.setApiKey.value);
+    let baseUrl = els.setBaseUrl.value.trim() || "https://api.noqte.ai/v1";
     const model = els.setModel.value.trim();
     const editorUrl = els.setEditorUrl.value.trim();
+    const keyInfo = window.QCApi.detectKey(apiKey);
+
+    if (keyInfo.kind === "media") {
+      els.settingsStatus.textContent = keyInfo.message;
+      els.settingsStatus.className = "inline-status err";
+      els.setApiKey.focus();
+      return;
+    }
+
+    // Align the endpoint with the key family when the user left a default host.
+    const fix = window.QCApi.mismatch(apiKey, baseUrl);
+    if (fix && window.QCApi.isKnownDefaultBase(baseUrl)) {
+      baseUrl = fix.suggestedBaseUrl;
+      els.setBaseUrl.value = baseUrl;
+    }
+    els.setApiKey.value = apiKey;
 
     if (!model) {
       els.settingsStatus.textContent = "نام مدل لازم است.";
@@ -1167,18 +1230,40 @@
     closeOverlay("settingsOverlay");
   }
 
+  function showDiagnostics(key, baseUrl, status, detail, hint) {
+    const lines = [
+      "کلید: " + window.QCApi.maskKey(key) + " · " + window.QCApi.detectKey(key).label,
+      "آدرس: " + (baseUrl || "—") + "/chat/completions",
+      "وضعیت: " + (status || "—")
+    ];
+    if (detail) lines.push("پاسخ سرور: " + detail);
+    if (hint) lines.push(hint);
+    els.apiTestDetail.textContent = lines.join("\n");
+    els.apiTestDetail.style.whiteSpace = "pre-wrap";
+  }
+
   async function testApiConnection() {
-    const apiKey = els.setApiKey.value.trim();
+    const apiKey = window.QCApi.cleanKey(els.setApiKey.value);
     const baseUrl = els.setBaseUrl.value.trim() || "https://api.noqte.ai/v1";
     const model = els.setModel.value.trim();
     els.apiTestStatus.textContent = "در حال تست…";
     els.apiTestStatus.className = "inline-status";
+    els.apiTestDetail.textContent = "";
+    updateKeyStatus();
+
+    if (window.QCApi.detectKey(apiKey).kind === "media") {
+      els.apiTestStatus.textContent = window.QCApi.detectKey(apiKey).message;
+      els.apiTestStatus.className = "inline-status err";
+      showDiagnostics(apiKey, baseUrl, "—", "", "");
+      return;
+    }
 
     const result = await window.QCApi.testConnection({ apiKey, baseUrl });
     if (result.ok) {
       els.apiTestStatus.textContent =
         "اتصال برقرار است" + (result.models.length ? " · " + result.models.length + " مدل" : "");
       els.apiTestStatus.className = "inline-status ok";
+      showDiagnostics(apiKey, baseUrl, "200", "", "");
       if (result.models.length) fillModelOptions(result.models);
       return;
     }
@@ -1196,16 +1281,23 @@
         });
         els.apiTestStatus.textContent = "اتصال چت برقرار است (لیست مدل‌ها در دسترس نیست).";
         els.apiTestStatus.className = "inline-status ok";
+        showDiagnostics(apiKey, baseUrl, "200", "", "");
         return;
       } catch (error) {
         els.apiTestStatus.textContent = error.message || result.error;
         els.apiTestStatus.className = "inline-status err";
+        showDiagnostics(apiKey, baseUrl, error.status || result.status, error.detail || result.detail, error.hint || result.hint);
+        if (error.suggestedBaseUrl || result.suggestedBaseUrl) {
+          const suggested = error.suggestedBaseUrl || result.suggestedBaseUrl;
+          els.apiTestDetail.textContent += "\nآدرس پیشنهادی: " + suggested;
+        }
         return;
       }
     }
 
     els.apiTestStatus.textContent = result.error;
     els.apiTestStatus.className = "inline-status err";
+    showDiagnostics(apiKey, baseUrl, result.status, result.detail, result.hint);
   }
 
   function fillModelOptions(models) {
@@ -1403,6 +1495,18 @@
         openSettings();
         return;
       }
+      if (action === "fix-base") {
+        const url = button.getAttribute("data-url");
+        if (url) {
+          await QCStore.patchSettings({ baseUrl: url });
+          S.settings = QCStore.get().settings;
+          updateApiBadge();
+          toast("آدرس API روی " + url + " تنظیم شد", "ok");
+          const session = currentSession();
+          if (session) retryLastError(session);
+        }
+        return;
+      }
       if (action === "retry-msg") {
         retryAssistant(button.getAttribute("data-id"));
         return;
@@ -1466,6 +1570,20 @@
     els.btnToggleKey.addEventListener("click", () => {
       els.setApiKey.type = els.setApiKey.type === "password" ? "text" : "password";
       els.btnToggleKey.textContent = els.setApiKey.type === "password" ? "نمایش" : "پنهان";
+    });
+    els.setApiKey.addEventListener("input", updateKeyStatus);
+    els.setBaseUrl.addEventListener("input", updateKeyStatus);
+    els.btnFixBase.addEventListener("click", () => {
+      const key = window.QCApi.cleanKey(els.setApiKey.value);
+      const info = window.QCApi.detectKey(key);
+      if (!info.baseUrl) {
+        els.keyStatus.textContent = info.message;
+        els.keyStatus.className = "inline-status err";
+        return;
+      }
+      els.setBaseUrl.value = info.baseUrl;
+      updateKeyStatus();
+      toast("آدرس روی " + info.baseUrl + " تنظیم شد", "ok");
     });
     els.setEditorUrl.addEventListener("change", updatePermStatus);
     els.btnGrantEditor.addEventListener("click", async () => {
@@ -1732,6 +1850,9 @@
       "setCustomInstructions",
       "setEditorUrl",
       "setTheme",
+      "keyStatus",
+      "btnFixBase",
+      "apiTestDetail",
       "importFile",
       "appTitle",
       "appTags",

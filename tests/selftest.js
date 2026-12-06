@@ -304,6 +304,45 @@ test("rankPatterns prefers relevant patterns and respects the cap", () => {
   assert.strictEqual(picked[0].id, "p17");
 });
 
+/* ---------------- Key diagnostics ---------------- */
+
+test("cleanKey strips spaces, quotes, newlines and a Bearer prefix", () => {
+  assert.strictEqual(api.cleanKey("  sk-noqte-abc123  "), "sk-noqte-abc123");
+  assert.strictEqual(api.cleanKey('"sk-noqte-abc123"'), "sk-noqte-abc123");
+  assert.strictEqual(api.cleanKey("Bearer sk-noqte-abc123"), "sk-noqte-abc123");
+  assert.strictEqual(api.cleanKey("sk-noqte-abc\n123"), "sk-noqte-abc123");
+  assert.strictEqual(api.cleanKey("sk-noqte-abc\u200b123"), "sk-noqte-abc123");
+  assert.strictEqual(api.cleanKey("\u00a0sk-noqte-abc123\u00a0"), "sk-noqte-abc123");
+  assert.strictEqual(api.cleanKey(null), "");
+});
+
+test("detectKey classifies noqte, aban, media and unknown keys", () => {
+  assert.strictEqual(api.detectKey("sk-noqte-xyz").kind, "noqte");
+  assert.strictEqual(api.detectKey("sk-aban-xyz").kind, "aban");
+  assert.strictEqual(api.detectKey("sk-media-xyz").kind, "media");
+  assert.strictEqual(api.detectKey("abc").kind, "unknown");
+  assert.strictEqual(api.detectKey("").kind, "empty");
+  assert.strictEqual(api.detectKey("sk-media-xyz").baseUrl, "");
+  assert.strictEqual(api.detectKey("sk-noqte-xyz").baseUrl, "https://api.noqte.ai/v1");
+  assert.strictEqual(api.detectKey("sk-aban-xyz").baseUrl, "https://api.aban.ai/v1");
+});
+
+test("maskKey never leaks the whole key", () => {
+  const masked = api.maskKey("sk-noqte-1234567890abcdef");
+  assert.ok(!masked.includes("567890abc"));
+  assert.ok(masked.startsWith("sk-noqte-1"));
+  assert.ok(masked.endsWith("cdef"));
+  assert.strictEqual(api.maskKey(""), "—");
+});
+
+test("mismatch detects key/host disagreement and suggests the right base", () => {
+  const wrong = api.mismatch("sk-aban-xyz", "https://api.noqte.ai/v1");
+  assert.ok(wrong);
+  assert.strictEqual(wrong.suggestedBaseUrl, "https://api.aban.ai/v1");
+  assert.strictEqual(api.mismatch("sk-noqte-xyz", "https://api.noqte.ai/v1"), null);
+  assert.strictEqual(api.mismatch("sk-media-xyz", "https://api.noqte.ai/v1"), null);
+});
+
 /* ---------------- Store ---------------- */
 
 const memory = {};

@@ -1,6 +1,9 @@
-/* Query Copilot — Noqte API client (OpenAI-compatible chat completions + streaming) */
+/* Query Copilot — API client (OpenAI-compatible chat completions + streaming) */
 (function (global) {
   "use strict";
+
+  const NOQTE_BASE = "https://api.noqte.ai/v1";
+  const ABAN_BASE = "https://api.aban.ai/v1";
 
   class ApiError extends Error {
     constructor(message, options) {
@@ -8,6 +11,8 @@
       this.name = "ApiError";
       this.status = (options && options.status) || 0;
       this.detail = (options && options.detail) || "";
+      this.hint = (options && options.hint) || "";
+      this.suggestedBaseUrl = (options && options.suggestedBaseUrl) || "";
       this.aborted = Boolean(options && options.aborted);
     }
   }
@@ -18,9 +23,150 @@
     return base;
   }
 
-  function friendlyStatus(status, detail) {
-    if (status === 401) return "کلید API نامعتبر است یا منقضی شده (۴۰۱).";
-    if (status === 403) return "این کلید به مدل یا سرویس درخواستی دسترسی ندارد (۴۰۳).";
+  function hostOf(baseUrl) {
+    try {
+      return new URL(normalizeBase(baseUrl)).host;
+    } catch (error) {
+      return "";
+    }
+  }
+
+  /** Keys are pasted by hand: strip spaces, newlines, quotes and a stray "Bearer " prefix. */
+  function cleanKey(raw) {
+    let key = String(raw == null ? "" : raw);
+    key = key.replace(/[​-‏‪-‮﻿]/g, "");
+    key = key.replace(/\s+/g, "");
+    key = key.replace(/^["'`«»]+|["'`«»]+$/g, "");
+    key = key.replace(/^bearer[:]?/i, "");
+    key = key.replace(/["'`«»]/g, "");
+    return key.trim();
+  }
+
+  function maskKey(key) {
+    const value = cleanKey(key);
+    if (!value) return "—";
+    if (value.length <= 14) return value.slice(0, 4) + "…";
+    return value.slice(0, 11) + "…" + value.slice(-4);
+  }
+
+  /**
+   * Noqte and aban expose different key families on different hosts:
+   *   sk-noqte-*  → api.noqte.ai   (chat / language models)
+   *   sk-aban-*   → api.aban.ai    (chat / language models)
+   *   sk-media-*  → api.aban.ai/v1/media (image, video, music only — never chat)
+   */
+  function detectKey(key) {
+    const value = cleanKey(key);
+    if (!value) {
+      return {
+        kind: "empty",
+        label: "بدون کلید",
+        baseUrl: "",
+        message: "کلید API وارد نشده است.",
+        level: "warn"
+      };
+    }
+    if (/^sk-noqte-/i.test(value)) {
+      return {
+        kind: "noqte",
+        label: "کلید Noqte",
+        baseUrl: NOQTE_BASE,
+        message: "کلید Noqte — درست برای چت و ساخت کوئری.",
+        level: "ok"
+      };
+    }
+    if (/^sk-media-/i.test(value)) {
+      return {
+        kind: "media",
+        label: "کلید Media API",
+        baseUrl: "",
+        message:
+          "این کلید Media API است (sk-media-…) و فقط برای ساخت عکس، ویدیو و موسیقی کار می‌کند؛ برای چت و ساخت کوئری باید کلید Noqte با پیشوند sk-noqte- بسازی.",
+        level: "err"
+      };
+    }
+    if (/^sk-aban-/i.test(value)) {
+      return {
+        kind: "aban",
+        label: "کلید aban",
+        baseUrl: ABAN_BASE,
+        message: "کلید aban — درست است، به شرطی که Base URL روی api.aban.ai باشد.",
+        level: "ok"
+      };
+    }
+    return {
+      kind: "unknown",
+      label: "کلید ناشناس",
+      baseUrl: "",
+      message:
+        "کلید با پیشوند sk-noqte- یا sk-aban- شروع نمی‌شود. کلید را کامل و بدون فاصله/گیومه بچسبان.",
+      level: "warn"
+    };
+  }
+
+  function suggestedBaseForKey(key) {
+    const info = detectKey(key);
+    return info.baseUrl || "";
+  }
+
+  function isKnownDefaultBase(baseUrl) {
+    const host = hostOf(baseUrl);
+    if (!host) return true;
+    return host === "api.noqte.ai" || host === "api.aban.ai";
+  }
+
+  function mismatch(key, baseUrl) {
+    const info = detectKey(key);
+    const host = hostOf(baseUrl);
+    if (!info.baseUrl || !host) return null;
+    const wanted = hostOf(info.baseUrl);
+    if (host === wanted) return null;
+    return {
+      kind: info.kind,
+      wantedHost: wanted,
+      currentHost: host,
+      suggestedBaseUrl: info.baseUrl
+    };
+  }
+
+  function friendlyStatus(status, detail, context) {
+    const ctx = context || {};
+    const keyInfo = detectKey(ctx.apiKey || "");
+    const currentHost = hostOf(ctx.baseUrl || "");
+
+    if (status === 401 || status === 403) {
+      if (keyInfo.kind === "media") {
+        return (
+          "کلید Media API است (sk-media-…) و روی API چت پذیرفته نمی‌شود. " +
+          "برای ساخت کوئری به کلید Noqte با پیشوند sk-noqte- نیاز داری."
+        );
+      }
+      if (keyInfo.kind === "empty") {
+        return "کلید API تنظیم نشده است. از تنظیمات، کلید Noqte را وارد کن.";
+      }
+      if (keyInfo.kind === "aban" && currentHost && currentHost !== "api.aban.ai") {
+        return (
+          "کلید aban (sk-aban-…) روی " +
+          currentHost +
+          " پذیرفته نمی‌شود؛ Base URL باید https://api.aban.ai/v1 باشد."
+        );
+      }
+      if (keyInfo.kind === "noqte" && currentHost && currentHost !== "api.noqte.ai") {
+        return (
+          "کلید Noqte (sk-noqte-…) روی " +
+          currentHost +
+          " پذیرفته نمی‌شود؛ Base URL باید https://api.noqte.ai/v1 باشد."
+        );
+      }
+      if (keyInfo.kind === "unknown") {
+        return (
+          "کلید شناخته نشد؛ باید با sk-noqte- شروع شود. کلید را از بخش API پنل نقطه بردار، " +
+          "نه از صفحهٔ Media API."
+        );
+      }
+      if (status === 403) return "این کلید به مدل یا سرویس درخواستی دسترسی ندارد (۴۰۳).";
+      return "کلید API نامعتبر است یا منقضی شده (۴۰۱). کلید را دوباره از پنل نقطه بساز.";
+    }
     if (status === 404) return "مسیر API پیدا نشد (۴۰۴). Base URL و نام مدل را بررسی کنید.";
     if (status === 429) return "سهمیه یا محدودیت نرخ API (۴۲۹). چند لحظه بعد دوباره تلاش کنید.";
     if (status >= 500) return "خطای سمت سرور API (" + status + "). دوباره تلاش کنید.";
@@ -28,7 +174,33 @@
     return "خطای API (" + status + ").";
   }
 
-  async function readError(res) {
+  function hintFor(status, context) {
+    const ctx = context || {};
+    const info = detectKey(ctx.apiKey || "");
+    const currentHost = hostOf(ctx.baseUrl || "");
+    if (info.kind === "media") {
+      return "کلید Media API از صفحهٔ تولید محتواست. کلید چت را از پنل نقطه → تنظیمات → API بساز (شروع با sk-noqte-).";
+    }
+    if (info.kind === "empty") return "کلید را در تنظیمات وارد کن.";
+    if (info.kind === "unknown") {
+      return "کلید معتبر Noqte با sk-noqte- شروع می‌شود و طولانی است؛ اگر کلید کوتاه است یا فاصله دارد، کامل کپی نشده.";
+    }
+    if (info.kind === "aban" && currentHost && currentHost !== "api.aban.ai") {
+      return "دکمهٔ «اصلاح خودکار» آدرس را با نوع کلید هم‌تراز می‌کند.";
+    }
+    if (info.kind === "noqte" && currentHost && currentHost !== "api.noqte.ai") {
+      return "دکمهٔ «اصلاح خودکار» آدرس را با نوع کلید هم‌تراز می‌کند.";
+    }
+    if (status === 401) {
+      return (
+        "اگر کلید تازه ساخته‌ای چند ثانیه صبر کن؛ کلید حذف‌شده یا غیرفعال هم همین خطا را می‌دهد. " +
+        "اگر مطمئنی کلید درست است، دسترسی API به حساب/پلن تو وابسته است؛ در پنل نقطه بخش API را چک کن."
+      );
+    }
+    return "";
+  }
+
+  async function readError(res, context) {
     let detail = "";
     try {
       const text = await res.text();
@@ -36,8 +208,8 @@
         const json = JSON.parse(text);
         detail =
           (json.error && (json.error.message || json.error)) ||
+          (json.detail && (json.detail.message || json.detail)) ||
           json.message ||
-          json.detail ||
           text.slice(0, 400);
         if (typeof detail !== "string") detail = JSON.stringify(detail).slice(0, 400);
       } catch (error) {
@@ -46,7 +218,13 @@
     } catch (error) {
       detail = "";
     }
-    return new ApiError(friendlyStatus(res.status, detail), { status: res.status, detail });
+    const fix = mismatch(context && context.apiKey, context && context.baseUrl);
+    return new ApiError(friendlyStatus(res.status, detail, context), {
+      status: res.status,
+      detail,
+      hint: hintFor(res.status, context),
+      suggestedBaseUrl: fix ? fix.suggestedBaseUrl : ""
+    });
   }
 
   function partToText(part) {
@@ -95,11 +273,12 @@
 
   async function chat(options) {
     const opts = options || {};
-    const apiKey = String(opts.apiKey || "").trim();
+    const apiKey = cleanKey(opts.apiKey);
     const model = String(opts.model || "").trim();
     if (!apiKey) throw new ApiError("کلید API تنظیم نشده است. از تنظیمات وارد کنید.");
     if (!model) throw new ApiError("نام مدل تنظیم نشده است. از تنظیمات مدل را انتخاب کنید.");
 
+    const context = { apiKey, baseUrl: opts.baseUrl, model };
     const url = normalizeBase(opts.baseUrl) + "/chat/completions";
     const wantsStream = opts.stream !== false;
     const body = {
@@ -123,12 +302,13 @@
         throw new ApiError("درخواست متوقف شد.", { aborted: true });
       }
       throw new ApiError(
-        "اتصال به API برقرار نشد. آدرس، اینترنت یا دسترسی افزونه به دامنه را بررسی کنید."
+        "اتصال به API برقرار نشد. آدرس، اینترنت یا دسترسی افزونه به دامنه را بررسی کنید.",
+        { hint: "اگر افزونه تازه نصب شده، یک‌بار دوباره نصب/بارگذاری کن تا دسترسی دامنه اعمال شود." }
       );
     }
 
     if (!res.ok) {
-      const error = await readError(res);
+      const error = await readError(res, context);
       if (wantsStream && res.status === 400 && /stream/i.test(error.detail || "")) {
         return chat(Object.assign({}, opts, { stream: false }));
       }
@@ -201,9 +381,10 @@
 
   async function listModels(options) {
     const opts = options || {};
-    const apiKey = String(opts.apiKey || "").trim();
+    const apiKey = cleanKey(opts.apiKey);
     if (!apiKey) throw new ApiError("کلید API تنظیم نشده است.");
     const url = normalizeBase(opts.baseUrl) + "/models";
+    const context = { apiKey, baseUrl: opts.baseUrl };
 
     let res;
     try {
@@ -219,7 +400,7 @@
     } catch (error) {
       throw new ApiError("اتصال به API برقرار نشد. آدرس Base URL را بررسی کنید.");
     }
-    if (!res.ok) throw await readError(res);
+    if (!res.ok) throw await readError(res, context);
 
     let json;
     try {
@@ -238,11 +419,34 @@
       const models = await listModels(options);
       return { ok: true, models };
     } catch (error) {
-      return { ok: false, error: error.message || String(error), status: error.status || 0 };
+      return {
+        ok: false,
+        error: error.message || String(error),
+        detail: error.detail || "",
+        hint: error.hint || "",
+        suggestedBaseUrl: error.suggestedBaseUrl || "",
+        status: error.status || 0
+      };
     }
   }
 
-  const api = { chat, listModels, testConnection, ApiError, normalizeBase, extractContent };
+  const api = {
+    chat,
+    listModels,
+    testConnection,
+    ApiError,
+    normalizeBase,
+    extractContent,
+    cleanKey,
+    maskKey,
+    detectKey,
+    suggestedBaseForKey,
+    mismatch,
+    isKnownDefaultBase,
+    hostOf,
+    NOQTE_BASE,
+    ABAN_BASE
+  };
   global.QCApi = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

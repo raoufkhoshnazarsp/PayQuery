@@ -115,6 +115,41 @@ const baseOptions = {
   );
   console.log("ok   401 maps to a friendly API-key error");
 
+  // 4b) 401 with a media key explains the key family mismatch.
+  global.fetch = async () => ({
+    ok: false,
+    status: 401,
+    headers: { get: () => "application/json" },
+    text: async () =>
+      JSON.stringify({
+        error: { message: "Missing or malformed API key. Send sk-noqte-* via x-api-key or Authorization: Bearer." }
+      })
+  });
+  await assert.rejects(
+    () => api.chat(Object.assign({}, baseOptions, { apiKey: "sk-media-abcdef123456" })),
+    (error) =>
+      /Media API/.test(error.message) &&
+      error.status === 401 &&
+      /Media API/.test(error.hint || "")
+  );
+  console.log("ok   401 with sk-media key points to the media API");
+
+  // 4c) aban key on the Noqte host gets an actionable hint and a suggested base.
+  await assert.rejects(
+    () => api.chat(Object.assign({}, baseOptions, { apiKey: "sk-aban-abcdef123456" })),
+    (error) =>
+      error.suggestedBaseUrl === "https://api.aban.ai/v1" &&
+      /api.aban.ai/.test(error.message)
+  );
+  console.log("ok   aban key on noqte host suggests api.aban.ai");
+
+  // 4d) server detail is preserved for diagnostics.
+  await assert.rejects(
+    () => api.chat(Object.assign({}, baseOptions, { apiKey: "sk-noqte-abcdef123456" })),
+    (error) => /Missing or malformed API key/.test(error.detail)
+  );
+  console.log("ok   server error detail is preserved");
+
   // 5) Abort mapping.
   global.fetch = async () => {
     const error = new Error("aborted");
@@ -148,7 +183,7 @@ const baseOptions = {
   console.log("ok   model listing");
 
   global.fetch = realFetch;
-  console.log("\n8 API tests passed");
+  console.log("\n11 API tests passed");
 })().catch((error) => {
   global.fetch = realFetch;
   console.error("FAIL api tests");

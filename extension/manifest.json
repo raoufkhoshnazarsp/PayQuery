@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Query Copilot — Snapp Pay Commercial",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "دستیار ساخت کوئری ClickHouse برای واحد Commercial اسنپ‌پی؛ چت با حافظه، داکیومنت راهنما و الگوهای تأییدشده.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -13,7 +13,8 @@
     "clipboardWrite"
   ],
   "host_permissions": [
-    "https://api.noqte.ai/*"
+    "https://api.noqte.ai/*",
+    "https://api.aban.ai/*"
   ],
   "optional_host_permissions": [
     "https://*/*",

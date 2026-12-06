@@ -13,7 +13,7 @@
           <div class="brand">
             <span class="brand-mark">✳</span>
             <span>Query Copilot</span>
-            <small>v1.0</small>
+            <small>v1.1</small>
           </div>
           <button class="btn-new" id="btnNewChat" type="button">
             <span>+ گفتگوی جدید</span>
@@ -119,12 +119,33 @@
               <input class="input" id="setApiKey" type="password" dir="ltr" placeholder="sk-noqte-…" autocomplete="off" />
               <button class="btn btn-sm" id="btnToggleKey" type="button">نمایش</button>
             </div>
-            <div class="help">کلید فقط در حافظهٔ همین مرورگر ذخیره می‌شود و به هیچ سروری جز API نقطه نمی‌رود.</div>
+            <div class="help">
+              کلید باید با <code dir="ltr">sk-noqte-</code> شروع شود (از پنل نقطه → تنظیمات → API).
+              کلید <code dir="ltr">sk-media-</code> از صفحهٔ Media API فقط برای ساخت عکس و ویدیو کار می‌کند، نه چت.
+              کلید فقط در حافظهٔ همین مرورگر ذخیره می‌شود.
+            </div>
+            <div class="inline-status" id="keyStatus"></div>
+            <details class="help-details">
+              <summary>کلید درست را از کجا بگیرم؟</summary>
+              <ol>
+                <li>پنل نقطه ← تنظیمات حساب ← بخش API ← ساخت کلید. کلید با <code dir="ltr">sk-noqte-</code> شروع می‌شود و فقط یک‌بار نمایش داده می‌شود.</li>
+                <li>کلید <code dir="ltr">sk-media-</code> که در صفحهٔ Media API ساخته می‌شود فقط برای عکس، ویدیو و موسیقی است و برای چت کار نمی‌کند.</li>
+                <li>اگر بخش API را در پنل نمی‌بینی، پلن فعلی دسترسی API ندارد؛ API در اشتراک Pro فعال است.</li>
+                <li>کلید را کامل و بدون فاصله یا گیومه بچسبان؛ افزونه خودش فاصله و <code dir="ltr">Bearer</code> اضافه را پاک می‌کند.</li>
+              </ol>
+            </details>
           </div>
           <div class="field">
             <label for="setBaseUrl">Base URL</label>
-            <input class="input" id="setBaseUrl" type="text" dir="ltr" placeholder="https://api.noqte.ai/v1" />
-            <div class="help">درخواست به <code dir="ltr">{Base URL}/chat/completions</code> می‌رود. اگر مسیر API حساب تو متفاوت است، همین‌جا اصلاح کن.</div>
+            <div class="row">
+              <input class="input" id="setBaseUrl" type="text" dir="ltr" placeholder="https://api.noqte.ai/v1" />
+              <button class="btn btn-sm" id="btnFixBase" type="button" title="آدرس را با نوع کلید هم‌تراز کن">اصلاح خودکار</button>
+            </div>
+            <div class="help">
+              درخواست به <code dir="ltr">{Base URL}/chat/completions</code> می‌رود.
+              کلید <code dir="ltr">sk-noqte-</code> روی <code dir="ltr">https://api.noqte.ai/v1</code> و کلید
+              <code dir="ltr">sk-aban-</code> روی <code dir="ltr">https://api.aban.ai/v1</code>.
+            </div>
           </div>
           <div class="field">
             <label for="setModel">مدل <span class="req">*</span></label>
@@ -139,6 +160,7 @@
             <button class="btn btn-sm" id="btnTestApi" type="button">تست اتصال</button>
             <span class="inline-status" id="apiTestStatus"></span>
           </div>
+          <div class="inline-status" id="apiTestDetail" dir="auto"></div>
 
           <div class="section-title">رفتار دستیار</div>
           <div class="row">

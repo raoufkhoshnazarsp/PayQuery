@@ -1993,3 +1993,70 @@ pre.code-plain {
 .welcome-box .suggestion span:last-child {
   line-height: 1.7;
 }
+
+.msg-error .err-hint {
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.85;
+}
+
+.msg-error .err-detail {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 5px 8px;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.msg-error .err-actions {
+  flex-wrap: wrap;
+}
+
+.inline-status {
+  white-space: pre-wrap;
+}
+
+.help-details {
+  margin-top: 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--bg-2);
+  padding: 5px 9px;
+}
+
+.help-details summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.help-details summary:hover {
+  color: var(--accent);
+}
+
+.help-details ol {
+  margin: 6px 0 2px;
+  padding-inline-start: 18px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.95;
+}
+
+.help-details code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  padding: 0 4px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}

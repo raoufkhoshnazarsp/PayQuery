@@ -226,6 +226,63 @@ function state() {
     "retry replaces the error with a new answer"
   );
 
+  // Key diagnostics in settings: a media key is rejected with guidance.
+  click(window.document.querySelector("#btnSettingsTop"));
+  await waitFor(() => !window.document.querySelector("#settingsOverlay").classList.contains("hidden"), 1000);
+  const keyField = window.document.querySelector("#setApiKey");
+  keyField.value = "sk-media-abcdef123456";
+  keyField.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.ok(
+    await waitFor(() => /Media API/.test(window.document.querySelector("#keyStatus").textContent), 800),
+    "media key shows an inline explanation"
+  );
+  window.document.querySelector("#setModel").value = "test-model-2";
+  click(window.document.querySelector("#btnSaveSettings"));
+  assert.ok(
+    await waitFor(() => /Media API/.test(window.document.querySelector("#settingsStatus").textContent), 1000),
+    "saving a media key is blocked with a message"
+  );
+  assert.ok(!window.document.querySelector("#settingsOverlay").classList.contains("hidden"));
+
+  // Auto-fix base URL from an aban key.
+  keyField.value = "  Bearer sk-aban-abcdef123456  ";
+  keyField.dispatchEvent(new window.Event("input", { bubbles: true }));
+  window.document.querySelector("#btnFixBase").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.strictEqual(window.document.querySelector("#setBaseUrl").value, "https://api.aban.ai/v1");
+  click(window.document.querySelector("#btnSaveSettings"));
+  assert.ok(
+    await waitFor(() => state().settings.baseUrl === "https://api.aban.ai/v1", 1500),
+    "base url aligned with the key"
+  );
+  assert.ok(
+    await waitFor(() => state().settings.apiKey === "sk-aban-abcdef123456", 800),
+    "key cleaned before saving"
+  );
+
+  // Error card shows the server detail, the hint and the fix action.
+  click(window.document.querySelector('[data-close="settingsOverlay"]'));
+  window.QCApi.chat = async () => {
+    const error = new window.QCApi.ApiError("کلید API نامعتبر است یا منقضی شده (۴۰۱).", {
+      status: 401,
+      detail: "Missing or malformed API key. Send sk-noqte-* via x-api-key or Authorization: Bearer.",
+      hint: "کلید معتبر Noqte با sk-noqte- شروع می‌شود.",
+      suggestedBaseUrl: "https://api.noqte.ai/v1"
+    });
+    throw error;
+  };
+  const input3 = window.document.querySelector("#input");
+  input3.value = "خطا را نشان بده";
+  input3.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  assert.ok(
+    await waitFor(() => window.document.querySelector(".msg-error .err-detail"), 3000),
+    "server detail is rendered"
+  );
+  assert.ok(window.document.querySelector(".msg-error .err-hint"), "hint is rendered");
+  assert.ok(
+    window.document.querySelector('[data-action="fix-base"]'),
+    "fix-base action is offered on the error card"
+  );
+
   if (errors.length) {
     console.error("DOM errors:", errors.map((error) => error && error.message));
     process.exitCode = 1;
