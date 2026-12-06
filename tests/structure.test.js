@@ -1,0 +1,95 @@
+/* Static structure checks: manifest, assets, DOM ids, CSP-safe HTML */
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+
+const ROOT = path.join(__dirname, "..");
+const EXT = path.join(ROOT, "extension");
+const html = fs.readFileSync(path.join(EXT, "src", "sidepanel.html"), "utf8");
+const app = fs.readFileSync(path.join(EXT, "src", "js", "app.js"), "utf8");
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log("ok   " + name);
+  } catch (error) {
+    console.error("FAIL " + name);
+    console.error(error && error.stack ? error.stack : error);
+    process.exitCode = 1;
+  }
+}
+
+test("manifest is valid MV3 with a side panel", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
+  assert.strictEqual(manifest.manifest_version, 3);
+  assert.strictEqual(manifest.side_panel.default_path, "src/sidepanel.html");
+  assert.ok(manifest.permissions.includes("storage"));
+  assert.ok(manifest.permissions.includes("sidePanel"));
+  assert.ok(manifest.permissions.includes("scripting"));
+  assert.ok(manifest.host_permissions.some((host) => host.includes("api.noqte.ai")));
+  assert.ok(manifest.optional_host_permissions.length > 0);
+});
+
+test("every referenced asset exists", () => {
+  const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(refs.length > 5);
+  refs.forEach((ref) => {
+    assert.ok(fs.existsSync(path.join(EXT, "src", ref)), "missing " + ref);
+  });
+  const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
+  Object.values(manifest.icons).forEach((icon) => {
+    assert.ok(fs.existsSync(path.join(EXT, icon)), "missing icon " + icon);
+  });
+  assert.ok(fs.existsSync(path.join(EXT, manifest.background.service_worker)));
+});
+
+test("every element id used by the app exists in the HTML", () => {
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
+  const start = app.indexOf("async function init()");
+  assert.ok(start !== -1);
+  const end = app.indexOf("].forEach((id) =>", start);
+  assert.ok(end !== -1);
+  const wanted = [...app.slice(start, end).matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  const missing = wanted.filter((id) => !ids.has(id));
+  assert.deepStrictEqual(missing, []);
+});
+
+test("HTML has no inline script (MV3 CSP)", () => {
+  const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)];
+  assert.deepStrictEqual(inline.map((match) => match[0]), []);
+});
+
+test("embedded playbook matches the source document exactly", () => {
+  const vm = require("vm");
+  const data = fs.readFileSync(path.join(EXT, "src", "data", "playbook-data.js"), "utf8");
+  const source = fs.readFileSync(
+    path.join(ROOT, "uploads", "snapp-pay-commercial-query-playbook.md"),
+    "utf8"
+  );
+  const sandbox = {};
+  vm.runInNewContext(data, sandbox);
+  assert.strictEqual(sandbox.QC_PLAYBOOK, source);
+  assert.ok(source.includes("الگوهای تأییدشده"));
+});
+
+test("extension files do not reference remote scripts or CDNs", () => {
+  const files = [
+    "src/sidepanel.html",
+    "src/js/app.js",
+    "src/js/api.js",
+    "src/js/prompt.js",
+    "src/js/markdown.js",
+    "src/js/sql.js",
+    "src/js/store.js",
+    "background.js",
+    "content/editor-bridge.js"
+  ];
+  files.forEach((file) => {
+    const text = fs.readFileSync(path.join(EXT, file), "utf8");
+    assert.ok(!/https?:\/\/[^"' )]+\.(js|css)/.test(text), "remote asset in " + file);
+  });
+});
+
+console.log("\n" + passed + " structure checks passed");
