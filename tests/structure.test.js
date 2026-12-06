@@ -27,9 +27,9 @@ test("manifest is valid MV3 with a side panel", () => {
   assert.strictEqual(manifest.side_panel.default_path, "src/sidepanel.html");
   assert.ok(manifest.permissions.includes("storage"));
   assert.ok(manifest.permissions.includes("sidePanel"));
-  assert.ok(manifest.permissions.includes("scripting"));
+  assert.ok(manifest.permissions.includes("clipboardWrite"));
   assert.ok(manifest.host_permissions.some((host) => host.includes("api.noqte.ai")));
-  assert.ok(manifest.optional_host_permissions.length > 0);
+  assert.ok(!manifest.optional_host_permissions, "no broad optional hosts");
 });
 
 test("every referenced asset exists", () => {
@@ -82,17 +82,21 @@ test("HTML has no inline script (MV3 CSP)", () => {
   assert.deepStrictEqual(inline.map((match) => match[0]), []);
 });
 
-test("embedded playbook matches the source document exactly", () => {
-  const vm = require("vm");
-  const data = fs.readFileSync(path.join(EXT, "src", "data", "playbook-data.js"), "utf8");
-  const source = fs.readFileSync(
-    path.join(ROOT, "uploads", "snapp-pay-commercial-query-playbook.md"),
-    "utf8"
-  );
-  const sandbox = {};
-  vm.runInNewContext(data, sandbox);
-  assert.strictEqual(sandbox.QC_PLAYBOOK, source);
-  assert.ok(source.includes("الگوهای تأییدشده"));
+test("playbook is not bundled in the extension (server-backed)", () => {
+  assert.ok(!fs.existsSync(path.join(EXT, "src", "data", "playbook-data.js")));
+  assert.ok(!fs.existsSync(path.join(EXT, "src", "data", "playbook.md")));
+  assert.ok(fs.existsSync(path.join(ROOT, "uploads", "snapp-pay-commercial-query-playbook.md")));
+  const html = fs.readFileSync(path.join(EXT, "src", "sidepanel.html"), "utf8");
+  assert.ok(html.includes('src="js/docs.js"'), "docs client is loaded");
+  assert.ok(!html.includes("playbook-data.js"));
+});
+
+test("manifest requests only the hosts it needs", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
+  assert.ok(manifest.host_permissions.some((h) => h.includes("46-34-163-254.sslip.io")));
+  assert.ok(!manifest.permissions.includes("scripting"));
+  assert.ok(!manifest.permissions.includes("tabs"));
+  assert.ok(!fs.existsSync(path.join(EXT, "content", "editor-bridge.js")));
 });
 
 test("extension files do not reference remote scripts or CDNs", () => {
@@ -105,7 +109,7 @@ test("extension files do not reference remote scripts or CDNs", () => {
     "src/js/sql.js",
     "src/js/store.js",
     "background.js",
-    "content/editor-bridge.js"
+    "src/js/docs.js"
   ];
   files.forEach((file) => {
     const text = fs.readFileSync(path.join(EXT, file), "utf8");

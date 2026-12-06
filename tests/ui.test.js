@@ -18,11 +18,11 @@ try {
 const ROOT = path.join(__dirname, "..", "extension");
 const html = fs.readFileSync(path.join(ROOT, "src", "sidepanel.html"), "utf8");
 const scripts = [
-  "src/data/playbook-data.js",
   "src/js/store.js",
   "src/js/sql.js",
   "src/js/markdown.js",
   "src/js/api.js",
+  "src/js/docs.js",
   "src/js/prompt.js",
   "src/js/app.js"
 ];
@@ -49,10 +49,15 @@ window.localStorage.setItem(
       apiKey: "sk-noqte-test",
       baseUrl: "https://api.noqte.ai/v1",
       model: "test-model",
-      onboarded: true
+      onboarded: true,
+      docsUrl: "https://docs.test/mozaffar",
+      docsUser: "admin",
+      docsPass: "secret",
+      docsAutoSync: false
     },
     sessions: [],
     patterns: [],
+    docs: { playbook: "PLAYBOOK FROM SERVER", version: "2026-12-06", syncedAt: Date.now() },
     ui: {}
   })
 );
@@ -70,6 +75,23 @@ Object.defineProperty(window.navigator, "clipboard", {
 scripts.forEach((file) => {
   window.eval(fs.readFileSync(path.join(ROOT, file), "utf8"));
 });
+
+// Mock the docs server so the test never touches the network.
+let postedPatterns = [];
+window.QCDocs.fetchDocs = async () => ({
+  version: "2026-12-06",
+  updatedAt: Date.now(),
+  playbook: "PLAYBOOK FROM SERVER",
+  patterns: postedPatterns.map((pattern) =>
+    Object.assign({ id: "p_server_1" }, pattern)
+  )
+});
+window.QCDocs.savePattern = async ({ pattern }) => {
+  postedPatterns.push(pattern);
+  return { ok: true, pattern: Object.assign({ id: "p_server_1" }, pattern) };
+};
+window.QCDocs.deletePattern = async () => ({ ok: true, removed: 1 });
+
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -127,7 +149,7 @@ function state() {
   const sqlText = card.querySelector(".sql-code").textContent;
   assert.ok(sqlText.includes("fms_credit.tbl_order"));
   assert.ok(card.querySelector('[data-action="copy-sql"]'), "copy button exists");
-  assert.ok(card.querySelector('[data-action="run-sql"]'), "run button exists");
+  assert.ok(card.querySelector('[data-action="dbeaver-help"]'), "DBeaver help button exists");
   assert.ok(card.querySelector('[data-action="save-sql"]'), "approve button exists");
   assert.ok(card.querySelector(".lint-item.ok"), "clean query passes the lint checklist");
 
@@ -141,7 +163,9 @@ function state() {
   assert.ok(await waitFor(() => !window.document.querySelector("#approveOverlay").classList.contains("hidden"), 1000));
   assert.ok(window.document.querySelector("#appTitle").value.length > 0, "title prefilled");
   click(window.document.querySelector("#btnApproveSave"));
-  assert.ok(await waitFor(() => state().patterns.length === 1, 2000), "pattern persisted");
+  assert.ok(await waitFor(() => state().patterns.length === 1, 3000), "pattern persisted");
+  assert.ok(postedPatterns.length === 1, "pattern posted to the docs server");
+  assert.ok(postedPatterns[0].sql.includes("fms_credit.tbl_order"));
   assert.ok(
     await waitFor(() => window.document.querySelector("#patternCount").textContent === "1", 1000),
     "pattern badge updates"

@@ -1,0 +1,22 @@
+[Unit]
+Description=Mozaffar docs API (playbook + approved patterns)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/mozaffar-docs
+Environment=MOZAFFAR_HOST=127.0.0.1
+Environment=MOZAFFAR_PORT=8099
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -I /srv/mozaffar-docs/bin/server.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ReadWritePaths=/srv/mozaffar-docs/data
+
+[Install]
+WantedBy=multi-user.target

@@ -7,6 +7,7 @@ const sql = require(path.join(root, "sql.js"));
 const md = require(path.join(root, "markdown.js"));
 const prompt = require(path.join(root, "prompt.js"));
 const api = require(path.join(root, "api.js"));
+const docs = require(path.join(root, "docs.js"));
 const store = require(path.join(root, "store.js"));
 
 let passed = 0;
@@ -359,6 +360,36 @@ test("resolveBase follows the key family unless a custom endpoint is set", () =>
     api.resolveBase("https://my-proxy.local/v1", "sk-aban-x"),
     "https://my-proxy.local/v1"
   );
+});
+
+/* ---------------- Docs client ---------------- */
+
+test("docs.normalizeUrl accepts bare hosts and keeps /mozaffar", () => {
+  assert.strictEqual(docs.normalizeUrl(""), "https://46-34-163-254.sslip.io/mozaffar");
+  assert.strictEqual(
+    docs.normalizeUrl("46-34-163-254.sslip.io/mozaffar/"),
+    "https://46-34-163-254.sslip.io/mozaffar"
+  );
+  assert.strictEqual(docs.normalizeUrl("https://x.test/mozaffar/api"), "https://x.test/mozaffar");
+});
+
+test("docs.apiUrl builds the right endpoint", () => {
+  assert.strictEqual(
+    docs.apiUrl("https://x.test/mozaffar", "/api/docs"),
+    "https://x.test/mozaffar/api/docs"
+  );
+  assert.strictEqual(
+    docs.apiUrl("https://x.test", "/api/docs"),
+    "https://x.test/mozaffar/api/docs"
+  );
+});
+
+test("docs.authHeader encodes unicode credentials", () => {
+  const header = docs.authHeader("admin", "8843");
+  assert.strictEqual(header, "Basic " + Buffer.from("admin:8843").toString("base64"));
+  const persian = docs.authHeader("کاربر", "رمز");
+  const decoded = Buffer.from(persian.slice(6), "base64").toString("utf8");
+  assert.strictEqual(decoded, "کاربر:رمز");
 });
 
 /* ---------------- Store ---------------- */

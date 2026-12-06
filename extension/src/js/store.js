@@ -15,20 +15,23 @@
     model: "",
     temperature: 0.2,
     maxTokens: 4000,
-    editorUrl: "",
-    autoPaste: true,
     theme: "dark",
     showLint: true,
     streaming: true,
     contextLimit: 128000,
     customInstructions: "",
-    onboarded: false
+    onboarded: false,
+    docsUrl: "https://46-34-163-254.sslip.io/mozaffar",
+    docsUser: "admin",
+    docsPass: "",
+    docsAutoSync: true
   };
 
   const DEFAULT_STATE = {
     settings: DEFAULT_SETTINGS,
     sessions: [],
     patterns: [],
+    docs: { playbook: "", version: "", syncedAt: 0, source: "", error: "" },
     ui: { sidebarOpen: true, lastSessionId: null }
   };
 
@@ -88,6 +91,10 @@
           uses: Number(pattern.uses) || 0
         };
       });
+
+    next.docs = Object.assign({}, DEFAULT_STATE.docs, next.docs || {});
+    if (typeof next.docs.playbook !== "string") next.docs.playbook = "";
+    if (!Array.isArray(next.docs.patterns)) delete next.docs.patterns;
 
     next.ui = Object.assign({}, DEFAULT_STATE.ui, next.ui || {});
     return next;
@@ -259,6 +266,40 @@
     return true;
   }
 
+  function getDocs() {
+    return get().docs;
+  }
+
+  async function setDocs(patch) {
+    get().docs = Object.assign({}, get().docs, patch || {});
+    await persist();
+    return get().docs;
+  }
+
+  async function setPatterns(patterns) {
+    const list = Array.isArray(patterns) ? patterns : [];
+    get().patterns = list
+      .filter((pattern) => pattern && typeof pattern === "object")
+      .map((pattern, index) => {
+        const now = Date.now();
+        return {
+          id: typeof pattern.id === "string" && pattern.id ? pattern.id : uid("p"),
+          title: typeof pattern.title === "string" && pattern.title ? pattern.title : "الگوی بدون عنوان",
+          tags: Array.isArray(pattern.tags) ? pattern.tags.filter((tag) => typeof tag === "string") : [],
+          notes: typeof pattern.notes === "string" ? pattern.notes : "",
+          sql: typeof pattern.sql === "string" ? pattern.sql : "",
+          params: pattern.params && typeof pattern.params === "object" ? pattern.params : {},
+          createdAt: Number(pattern.createdAt) || now - index,
+          updatedAt: Number(pattern.updatedAt) || Number(pattern.createdAt) || now,
+          source: pattern.source && typeof pattern.source === "object" ? pattern.source : {},
+          uses: Number(pattern.uses) || 0,
+          syncState: pattern.syncState || "synced"
+        };
+      });
+    await persist();
+    return get().patterns;
+  }
+
   async function replaceAll(nextState) {
     state = normalize(nextState);
     await persist();
@@ -282,6 +323,9 @@
     addPattern,
     updatePattern,
     deletePattern,
+    getDocs,
+    setDocs,
+    setPatterns,
     replaceAll,
     DEFAULT_SETTINGS
   };

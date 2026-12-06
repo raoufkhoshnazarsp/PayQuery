@@ -175,7 +175,7 @@
       ? session.messages.reduce((sum, message) => sum + (message.content || "").length, 0)
       : 0;
     const patternChars = S.patterns.reduce((sum, pattern) => sum + (pattern.sql || "").length + 300, 0);
-    const playbookChars = (window.QC_PLAYBOOK || "").length;
+    const playbookChars = String((QCStore.getDocs() || {}).playbook || "").length;
     const total = msgChars + patternChars + playbookChars + 6000;
     const limit = Number(S.settings.contextLimit) || 128000;
     const percent = Math.min(99, Math.round((total / 2.6 / limit) * 100));
@@ -330,7 +330,7 @@
       ? '<span class="sql-sub">…</span>'
       : '<div class="sql-actions">' +
         '<button class="chip" type="button" data-action="copy-sql" title="کپی کوئری"><span class="c-ico">⧉</span>کپی</button>' +
-        '<button class="chip" type="button" data-action="run-sql" title="کپی و اجرا در ادیتور"><span class="c-ico">▶</span>اجرا</button>' +
+        '<button class="chip" type="button" data-action="dbeaver-help" title="راهنمای اجرا در DBeaver"><span class="c-ico">▶</span>اجرا</button>' +
         '<button class="chip primary" type="button" data-action="save-sql" title="تأیید و ذخیره در داکومنت"><span class="c-ico">✓</span>تأیید</button>' +
         '<button class="chip" type="button" data-action="download-sql" title="دانلود فایل SQL"><span class="c-ico">↓</span></button>' +
         "</div>";
@@ -553,7 +553,7 @@
           "</span><span>" +
           window.QCSql.countLines(pattern.sql) +
           " خط</span><span>id " +
-          escapeHtml(pattern.id.slice(-4)) +
+          escapeHtml(String(pattern.id || "").slice(-4)) +
           "</span></div>" +
           (tags ? '<div class="pattern-tags">' + tags + "</div>" : "") +
           "</div>" +
@@ -659,42 +659,56 @@
       .filter(Boolean);
     const notes = els.appNotes.value.trim();
     const params = window.QCSql.extractParams(pending.sql);
+    const lastUser = (currentSession() || { messages: [] }).messages
+      .filter((message) => message.role === "user")
+      .slice(-1)[0];
+    const existing = updateId
+      ? QCStore.listPatterns().find((pattern) => pattern.id === updateId)
+      : null;
 
-    if (updateId) {
-      const existing = QCStore.listPatterns().find((pattern) => pattern.id === updateId);
-      await QCStore.updatePattern(updateId, {
-        title,
-        tags,
-        notes,
-        sql: pending.sql,
-        params,
-        source: Object.assign({}, existing && existing.source, {
-          updatedFrom: currentSession() ? currentSession().id : null
-        })
-      });
-      toast("الگوی «" + title + "» به‌روزرسانی شد", "ok");
+    const record = {
+      id: updateId || undefined,
+      title,
+      tags,
+      notes,
+      sql: pending.sql,
+      params,
+      createdAt: existing ? existing.createdAt : Date.now(),
+      source: {
+        sessionId: currentSession() ? currentSession().id : null,
+        userRequest: lastUser ? lastUser.content.slice(0, 400) : "",
+        updatedFrom: updateId || null
+      }
+    };
+
+    els.approveStatus.textContent = "در حال ذخیره روی سرور…";
+    els.approveStatus.className = "inline-status";
+    els.btnApproveSave.disabled = true;
+
+    let saved = null;
+    let error = null;
+    try {
+      saved = await window.QCDocs.savePattern(docsOptions({ pattern: record }));
+    } catch (err) {
+      error = err;
+    }
+    els.btnApproveSave.disabled = false;
+
+    if (error) {
+      els.approveStatus.textContent =
+        "روی سرور ذخیره نشد: " + (error.message || "خطای نامشخص") + " — به‌صورت محلی نگه داشته شد و در همگام‌سازی بعدی فرستاده می‌شود.";
+      els.approveStatus.className = "inline-status err";
+      await QCStore.addPattern(Object.assign({}, record, { syncState: "pending" }));
     } else {
-      const lastUser = (currentSession() || { messages: [] }).messages
-        .filter((message) => message.role === "user")
-        .slice(-1)[0];
-      await QCStore.addPattern({
-        title,
-        tags,
-        notes,
-        sql: pending.sql,
-        params,
-        source: {
-          sessionId: currentSession() ? currentSession().id : null,
-          userRequest: lastUser ? lastUser.content.slice(0, 400) : ""
-        }
-      });
-      toast("به داکومنت الگوها اضافه شد ✓", "ok");
+      await QCStore.addPattern(Object.assign({}, record, { id: (saved.pattern && saved.pattern.id) || updateId, syncState: "synced" }));
+      toast(updateId ? "الگو روی سرور به‌روزرسانی شد ✓" : "به داکومنت سرور اضافه شد ✓", "ok");
+      closeOverlay("approveOverlay");
+      S.pendingApprove = null;
+      S.patternEditId = null;
+      await syncDocs({ silent: true });
     }
 
     S.patterns = QCStore.listPatterns();
-    S.pendingApprove = null;
-    S.patternEditId = null;
-    closeOverlay("approveOverlay");
     updatePatternCount();
     updateMeter();
     renderPatterns();
@@ -707,15 +721,26 @@
     if (!pattern) return;
     showConfirm({
       title: "حذف الگو",
-      text: "الگوی «" + pattern.title + "» از داکومنت حذف شود؟ این کار قابل بازگشت نیست.",
+      text: "الگوی «" + pattern.title + "» از داکومنت سرور حذف شود؟ این کار قابل بازگشت نیست.",
       okLabel: "حذف",
       onOk: async () => {
+        try {
+          await window.QCDocs.deletePattern({
+            url: S.settings.docsUrl,
+            user: S.settings.docsUser,
+            pass: S.settings.docsPass,
+            id
+          });
+          toast("الگو از سرور حذف شد", "ok");
+        } catch (error) {
+          toast("حذف از سرور انجام نشد: " + (error.message || ""), "err");
+        }
         await QCStore.deletePattern(id);
         S.patterns = QCStore.listPatterns();
         updatePatternCount();
         renderPatterns();
         updateMeter();
-        toast("الگو حذف شد");
+        if (!els.docOverlay.classList.contains("hidden")) renderDoc();
       }
     });
   }
@@ -801,7 +826,7 @@
     const systemPrompt = window.QCPrompt.buildSystemPrompt({
       settings,
       patterns,
-      playbook: window.QC_PLAYBOOK || "",
+      playbook: (QCStore.getDocs() || {}).playbook || "",
       today: todayLocal(),
       userText: lastUser ? lastUser.content : ""
     });
@@ -963,126 +988,101 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Run in editor                                                      */
+  /* Server docs: playbook + approved patterns                          */
   /* ------------------------------------------------------------------ */
 
-  function requestHostPermission(url) {
-    return new Promise((resolve) => {
-      if (!hasChrome("permissions")) return resolve(false);
-      let origin;
-      try {
-        const parsed = new URL(url);
-        if (!/^https?:$/.test(parsed.protocol)) return resolve(false);
-        origin = parsed.origin + "/*";
-      } catch (error) {
-        return resolve(false);
-      }
-      try {
-        chrome.permissions.contains({ origins: [origin] }, (has) => {
-          if (chrome.runtime.lastError) return resolve(false);
-          if (has) return resolve(true);
-          try {
-            chrome.permissions.request({ origins: [origin] }, (granted) => {
-              resolve(Boolean(granted) && !chrome.runtime.lastError);
-            });
-          } catch (error) {
-            resolve(false);
-          }
-        });
-      } catch (error) {
-        resolve(false);
-      }
-    });
+  function docsOptions(extra) {
+    return Object.assign(
+      {
+        url: S.settings.docsUrl,
+        user: S.settings.docsUser,
+        pass: S.settings.docsPass
+      },
+      extra || {}
+    );
   }
 
-  function waitForTab(tabId, tries) {
-    const remaining = typeof tries === "number" ? tries : 40;
-    return new Promise((resolve) => {
-      if (!hasChrome("tabs") || remaining <= 0) return resolve(false);
-      chrome.tabs.get(tabId, (tab) => {
-        if (chrome.runtime.lastError || !tab) return resolve(false);
-        if (tab.status === "complete") return resolve(true);
-        setTimeout(() => waitForTab(tabId, remaining - 1).then(resolve), 250);
-      });
-    });
-  }
-
-  async function pasteIntoTab(tabId, sql) {
-    await chrome.scripting.executeScript({
-      target: { tabId, allFrames: false },
-      files: ["content/editor-bridge.js"]
-    });
-    return chrome.tabs.sendMessage(tabId, { type: "QC_PASTE_SQL", sql });
-  }
-
-  async function runSql(sql) {
-    const copied = await copyText(sql);
-    if (!copied) toast("کپی نشد؛ دستی انتخاب کن", "err");
-
-    if (!hasChrome("tabs") || !hasChrome("scripting")) {
-      toast("کوئری کپی شد. برای اجرای مستقیم، افزونه را در کروم نصب کن.", "ok");
+  function updateDocsBadge(state) {
+    if (!els.docsBadge) return;
+    const docs = QCStore.getDocs() || {};
+    const when = docs.syncedAt ? timeAgo(docs.syncedAt) : "هرگز";
+    if (state === "syncing") {
+      els.docsBadge.textContent = "مستندات …";
+      els.docsBadge.className = "docs-badge syncing";
+      els.docsBadge.title = "در حال همگام‌سازی با سرور";
       return;
     }
+    if (!state && !docs.syncedAt) {
+      els.docsBadge.textContent = "مستندات";
+      els.docsBadge.className = "docs-badge";
+      els.docsBadge.title = "هنوز با سرور همگام نشده — در تنظیمات پسورد را وارد کن";
+      return;
+    }
+    if (state === "error" || (docs.error && !docs.syncedAt)) {
+      els.docsBadge.textContent = "مستندات !";
+      els.docsBadge.className = "docs-badge error";
+      els.docsBadge.title = docs.error || "همگام‌سازی ناموفق بود";
+      return;
+    }
+    els.docsBadge.textContent = "مستندات ✓";
+    els.docsBadge.className = "docs-badge ok";
+    els.docsBadge.title =
+      "راهنما و " +
+      S.patterns.length +
+      " الگو از سرور · آخرین همگام‌سازی " +
+      when +
+      (docs.version ? " · نسخهٔ " + docs.version : "");
+  }
 
-    const editorUrl = (S.settings.editorUrl || "").trim();
-    let tab = null;
+  async function syncDocs(options) {
+    const opts = options || {};
+    if (S.syncingDocs) return false;
+    S.syncingDocs = true;
+    updateDocsBadge("syncing");
 
     try {
-      if (editorUrl) {
-        await requestHostPermission(editorUrl);
-        const pattern = new URL(editorUrl).origin + "/*";
-        const found = await chrome.tabs.query({ url: pattern });
-        tab = found.find((item) => item.active) || found[0] || null;
-        if (!tab) {
-          tab = await chrome.tabs.create({ url: editorUrl, active: true });
-          await waitForTab(tab.id);
-        } else {
-          await chrome.tabs.update(tab.id, { active: true });
-          if (tab.windowId && hasChrome("windows")) {
-            try {
-              const focused = chrome.windows.update(tab.windowId, { focused: true });
-              if (focused && focused.catch) focused.catch(() => {});
-            } catch (error) {
-              /* focusing is best effort */
-            }
-          }
-        }
-      } else {
-        const active = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-        tab = active[0] || null;
-        if (!tab || !tab.url || !/^https?:/i.test(tab.url)) {
-          toast("تب ادیتور پیدا نشد؛ کوئری کپی شده است (Ctrl+V).", "ok");
-          return;
-        }
-        await requestHostPermission(tab.url);
-      }
-
-      if (!S.settings.autoPaste) {
-        toast("کوئری کپی شد؛ در ادیتور Ctrl+V بزن.", "ok");
-        return;
-      }
-
-      let response = null;
-      try {
-        response = await pasteIntoTab(tab.id, sql);
-      } catch (error) {
-        response = null;
-      }
-      if (!response || !response.ok) {
-        await new Promise((resolve) => setTimeout(resolve, 900));
+      const pending = QCStore.listPatterns().filter((item) => item.syncState === "pending");
+      for (const item of pending) {
         try {
-          response = await pasteIntoTab(tab.id, sql);
+          await window.QCDocs.savePattern(docsOptions({ pattern: item }));
         } catch (error) {
-          response = null;
+          /* keep it pending for the next run */
         }
       }
-      if (response && response.ok) {
-        toast("کوئری داخل ادیتور قرار گرفت — دکمهٔ اجرای ادیتور را بزن.", "ok");
-      } else {
-        toast("کادر ادیتور شناسایی نشد؛ کوئری کپی شده — Ctrl+V بزن.", "ok");
+
+      const payload = await window.QCDocs.fetchDocs(docsOptions());
+      await QCStore.setDocs({
+        playbook: payload.playbook,
+        version: payload.version,
+        syncedAt: Date.now(),
+        source: window.QCDocs.normalizeUrl(S.settings.docsUrl),
+        error: ""
+      });
+      await QCStore.setPatterns(
+        payload.patterns.map((pattern) => Object.assign({}, pattern, { syncState: "synced" }))
+      );
+      S.patterns = QCStore.listPatterns();
+      updatePatternCount();
+      updateMeter();
+      updateDocsBadge("ok");
+      if (!opts.silent) {
+        toast(
+          "مستندات از سرور خوانده شد · " + S.patterns.length + " الگو" +
+            (payload.version ? " · نسخهٔ " + payload.version : ""),
+          "ok"
+        );
       }
+      if (!els.patternsOverlay.classList.contains("hidden")) renderPatterns();
+      if (!els.docOverlay.classList.contains("hidden")) renderDoc();
+      renderTranscript();
+      return true;
     } catch (error) {
-      toast("کوئری کپی شد؛ در ادیتور Ctrl+V بزن.", "ok");
+      await QCStore.setDocs({ error: error.message || "همگام‌سازی ناموفق بود." });
+      updateDocsBadge("error");
+      if (!opts.silent) toast(error.message || "همگام‌سازی ناموفق بود", "err");
+      return false;
+    } finally {
+      S.syncingDocs = false;
     }
   }
 
@@ -1127,9 +1127,10 @@
     els.setContextLimit.value = settings.contextLimit || 128000;
     els.setStreaming.checked = Boolean(settings.streaming);
     els.setShowLint.checked = Boolean(settings.showLint);
-    els.setAutoPaste.checked = Boolean(settings.autoPaste);
     els.setCustomInstructions.value = settings.customInstructions || "";
-    els.setEditorUrl.value = settings.editorUrl || "";
+    els.setDocsUrl.value = settings.docsUrl || "";
+    els.setDocsUser.value = settings.docsUser || "";
+    els.setDocsPass.value = settings.docsPass || "";
     els.setTheme.value = settings.theme === "light" ? "light" : "dark";
     els.apiTestStatus.textContent = "";
     els.apiTestStatus.className = "inline-status";
@@ -1137,7 +1138,7 @@
     updateKeyStatus();
     els.modelStatus.textContent = "";
     els.settingsStatus.textContent = "";
-    updatePermStatus();
+    updateDocsStatus();
   }
 
   function openSettings() {
@@ -1145,37 +1146,30 @@
     openOverlay("settingsOverlay");
   }
 
-  async function updatePermStatus() {
-    const url = (els.setEditorUrl.value || "").trim();
-    if (!hasChrome("permissions")) {
-      els.permStatus.textContent = "در این محیط، دسترسی خودکار به ادیتور فعال نیست.";
-      els.permStatus.className = "inline-status";
-      return;
+  function updateDocsStatus() {
+    const docs = QCStore.getDocs() || {};
+    const url = window.QCDocs.normalizeUrl(els.setDocsUrl.value || S.settings.docsUrl);
+    const parts = [url];
+    if (docs.syncedAt) {
+      parts.push("آخرین همگام‌سازی: " + timeAgo(docs.syncedAt));
+      parts.push(S.patterns.length + " الگو");
+      if (docs.version) parts.push("نسخهٔ " + docs.version);
+    } else {
+      parts.push("هنوز از سرور خوانده نشده");
     }
-    if (!url) {
-      els.permStatus.textContent = "بدون نشانی ادیتور، تب فعال استفاده می‌شود.";
-      els.permStatus.className = "inline-status";
-      return;
-    }
-    let origin;
-    try {
-      origin = new URL(url).origin + "/*";
-    } catch (error) {
-      els.permStatus.textContent = "نشانی معتبر نیست.";
-      els.permStatus.className = "inline-status err";
-      return;
-    }
-    chrome.permissions.contains({ origins: [origin] }, (has) => {
-      els.permStatus.textContent = has ? "دسترسی به ادیتور فعال است." : "دسترسی به ادیتور داده نشده.";
-      els.permStatus.className = "inline-status " + (has ? "ok" : "");
-    });
+    els.docsStatus.textContent = parts.join(" · ");
+    els.docsStatus.className =
+      "inline-status " + (docs.error ? "err" : docs.syncedAt ? "ok" : "");
+    if (docs.error) els.docsStatus.textContent += " · " + docs.error;
   }
 
   async function saveSettings() {
     const apiKey = window.QCApi.cleanKey(els.setApiKey.value);
     let baseUrl = els.setBaseUrl.value.trim() || "https://api.noqte.ai/v1";
     const model = els.setModel.value.trim();
-    const editorUrl = els.setEditorUrl.value.trim();
+    const docsUrl = window.QCDocs.normalizeUrl(els.setDocsUrl.value || S.settings.docsUrl);
+    const docsUser = els.setDocsUser.value.trim();
+    const docsPass = els.setDocsPass.value;
     const keyInfo = window.QCApi.detectKey(apiKey);
 
     if (keyInfo.kind === "media") {
@@ -1211,14 +1205,17 @@
       els.settingsStatus.className = "inline-status err";
       return;
     }
-    if (editorUrl) {
-      try {
-        new URL(editorUrl);
-      } catch (error) {
-        els.settingsStatus.textContent = "نشانی ادیتور معتبر نیست.";
-        els.settingsStatus.className = "inline-status err";
-        return;
-      }
+    try {
+      new URL(docsUrl);
+    } catch (error) {
+      els.settingsStatus.textContent = "آدرس سرور مستندات معتبر نیست.";
+      els.settingsStatus.className = "inline-status err";
+      return;
+    }
+    if (!docsUser || !docsPass) {
+      els.settingsStatus.textContent = "یوزرنیم و پسورد سرور مستندات لازم است.";
+      els.settingsStatus.className = "inline-status err";
+      return;
     }
 
     await QCStore.patchSettings({
@@ -1229,27 +1226,22 @@
       contextLimit: Math.max(8000, Number(els.setContextLimit.value) || 128000),
       streaming: els.setStreaming.checked,
       showLint: els.setShowLint.checked,
-      autoPaste: els.setAutoPaste.checked,
       customInstructions: els.setCustomInstructions.value.trim(),
-      editorUrl,
+      docsUrl,
+      docsUser,
+      docsPass,
       theme: els.setTheme.value,
       onboarded: true
     });
     S.settings = QCStore.get().settings;
     applyTheme(S.settings.theme);
 
-    if (hasChrome("permissions")) {
-      try {
-        await requestHostPermission(resolvedBase);
-        if (editorUrl) await requestHostPermission(editorUrl);
-      } catch (error) {
-        /* best effort */
-      }
-    }
-
     renderAll();
+    els.setDocsUrl.value = docsUrl;
+    updateDocsStatus();
     toast("تنظیمات ذخیره شد", "ok");
     closeOverlay("settingsOverlay");
+    syncDocs({ silent: false });
   }
 
   function showDiagnostics(key, baseUrl, status, detail, hint) {
@@ -1379,6 +1371,7 @@
     updateMeter();
     updateModelPill();
     updateApiBadge();
+    updateDocsBadge("");
     applyTheme(S.settings.theme);
     if (!els.patternsOverlay.classList.contains("hidden")) renderPatterns();
   }
@@ -1545,8 +1538,8 @@
       if (action === "copy-sql") {
         const ok = await copyText(sql);
         toast(ok ? "کوئری کپی شد" : "کپی نشد", ok ? "ok" : "err");
-      } else if (action === "run-sql") {
-        runSql(sql);
+      } else if (action === "dbeaver-help") {
+        openOverlay("dbeaverOverlay");
       } else if (action === "save-sql") {
         openApproveDialog(sql);
       } else if (action === "download-sql") {
@@ -1555,6 +1548,7 @@
     });
 
     els.btnSettingsTop.addEventListener("click", openSettings);
+    els.btnDbeaver.addEventListener("click", () => openOverlay("dbeaverOverlay"));
     els.modelPill.addEventListener("click", openSettings);
 
     els.btnTheme.addEventListener("click", async () => {
@@ -1608,23 +1602,27 @@
       updateKeyStatus();
       toast("آدرس روی " + info.baseUrl + " تنظیم شد", "ok");
     });
-    els.setEditorUrl.addEventListener("change", updatePermStatus);
-    els.btnGrantEditor.addEventListener("click", async () => {
-      const url = els.setEditorUrl.value.trim();
-      if (!url) {
-        els.permStatus.textContent = "اول نشانی ادیتور را وارد کن.";
-        els.permStatus.className = "inline-status err";
-        return;
-      }
-      const granted = await requestHostPermission(url);
-      updatePermStatus();
-      if (granted) toast("دسترسی ادیتور فعال شد", "ok");
+    els.setDocsUrl.addEventListener("input", updateDocsStatus);
+    els.btnSyncDocs.addEventListener("click", () => {
+      const saved = {
+        docsUrl: window.QCDocs.normalizeUrl(els.setDocsUrl.value || S.settings.docsUrl),
+        docsUser: els.setDocsUser.value.trim(),
+        docsPass: els.setDocsPass.value
+      };
+      QCStore.patchSettings(saved).then(() => {
+        S.settings = QCStore.get().settings;
+        syncDocs({ silent: false });
+      });
+    });
+    els.btnToggleDocsPass.addEventListener("click", () => {
+      els.setDocsPass.type = els.setDocsPass.type === "password" ? "text" : "password";
+      els.btnToggleDocsPass.textContent = els.setDocsPass.type === "password" ? "نمایش" : "پنهان";
     });
 
     els.btnDownloadPlaybook.addEventListener("click", () =>
       download(
         "snapp-pay-commercial-query-playbook.md",
-        window.QC_PLAYBOOK || "",
+        (QCStore.getDocs() || {}).playbook || "",
         "text/markdown;charset=utf-8"
       )
     );
@@ -1633,7 +1631,7 @@
     els.btnDownloadMerged.addEventListener("click", () => {
       download(
         "snapp-pay-commercial-query-playbook.learned.md",
-        (window.QC_PLAYBOOK || "") + "\n\n---\n\n" + patternMarkdown(),
+        ((QCStore.getDocs() || {}).playbook || "") + "\n\n---\n\n" + patternMarkdown(),
         "text/markdown;charset=utf-8"
       );
     });
@@ -1858,7 +1856,6 @@
       "settingsStatus",
       "apiTestStatus",
       "modelStatus",
-      "permStatus",
       "modelOptions",
       "setApiKey",
       "setBaseUrl",
@@ -1867,9 +1864,7 @@
       "setContextLimit",
       "setStreaming",
       "setShowLint",
-      "setAutoPaste",
       "setCustomInstructions",
-      "setEditorUrl",
       "setTheme",
       "keyStatus",
       "btnFixBase",
@@ -1904,7 +1899,14 @@
       "btnTestApi",
       "btnFetchModels",
       "btnToggleKey",
-      "btnGrantEditor",
+      "btnSyncDocs",
+      "btnDbeaver",
+      "setDocsUrl",
+      "setDocsUser",
+      "setDocsPass",
+      "btnToggleDocsPass",
+      "docsStatus",
+      "docsBadge",
       "btnDownloadPlaybook",
       "btnDownloadPatterns",
       "btnDownloadPatterns2",
@@ -1954,6 +1956,12 @@
       setTimeout(() => {
         if (!S.settings.apiKey || !S.settings.model) openSettings();
       }, 350);
+    }
+
+    if (S.settings.docsAutoSync && S.settings.docsUser && S.settings.docsPass) {
+      syncDocs({ silent: true });
+    } else {
+      updateDocsBadge("");
     }
 
     els.input.focus();
