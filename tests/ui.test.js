@@ -24,6 +24,7 @@ const scripts = [
   "src/js/api.js",
   "src/js/docs.js",
   "src/js/prompt.js",
+  "src/js/exec.js",
   "src/js/app.js"
 ];
 
@@ -149,7 +150,7 @@ function state() {
   const sqlText = card.querySelector(".sql-code").textContent;
   assert.ok(sqlText.includes("fms_credit.tbl_order"));
   assert.ok(card.querySelector('[data-action="copy-sql"]'), "copy button exists");
-  assert.ok(card.querySelector('[data-action="dbeaver-help"]'), "DBeaver help button exists");
+  assert.ok(card.querySelector('[data-action="run-sql"]'), "Run button exists");
   assert.ok(card.querySelector('[data-action="save-sql"]'), "approve button exists");
   assert.ok(card.querySelector(".lint-item.ok"), "clean query passes the lint checklist");
 
@@ -311,11 +312,107 @@ function state() {
     "fix-base action is offered on the error card"
   );
 
+  // ---- Direct ClickHouse execution from the «اجرا» button ----
+  click(window.document.querySelector("#btnSettingsTop"));
+  await waitFor(() => !window.document.querySelector("#settingsOverlay").classList.contains("hidden"), 1000);
+  assert.ok(window.document.querySelector("#setChUrl"), "ClickHouse settings exist");
+  window.document.querySelector("#setChUrl").value = "http://click.snappay.tech:8123";
+  window.document.querySelector("#setChDatabase").value = "minio_db";
+  window.document.querySelector("#setChUser").value = "tester";
+  (function (node, text) {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(node, text);
+  })(window.document.querySelector("#setChPass"), "ch-secret");
+  click(window.document.querySelector("#btnSaveSettings"));
+  assert.ok(
+    await waitFor(() => state().settings.chPass === "ch-secret", 1500),
+    "ClickHouse settings persist"
+  );
+  assert.strictEqual(state().settings.chUser, "tester");
+  await waitFor(() => window.document.querySelector("#settingsOverlay").classList.contains("hidden"), 1500);
+
+  const requests = [];
+  window.fetch = async (url, init) => {
+    requests.push({ url, init });
+    return {
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          meta: [
+            { name: "Order", type: "UInt64" },
+            { name: "GMV_Toman", type: "Float64" }
+          ],
+          data: [
+            [12, 3400.5],
+            [7, null]
+          ],
+          rows: 2,
+          statistics: { elapsed: 0.421, rows_read: 5000 }
+        })
+    };
+  };
+
+  const runCard = window.document.querySelector(".sql-card");
+  click(runCard.querySelector('[data-action="run-sql"]'));
+  assert.ok(
+    await waitFor(() => runCard.querySelector(".run-table"), 2000),
+    "result table renders after run"
+  );
+  assert.strictEqual(requests.length, 1);
+  assert.ok(requests[0].url.startsWith("http://click.snappay.tech:8123/?"), "ClickHouse HTTP URL is used");
+  assert.ok(/default_format=JSONCompact/.test(requests[0].url));
+  assert.ok(/database=minio_db/.test(requests[0].url));
+  assert.strictEqual(requests[0].init.method, "POST");
+  assert.strictEqual(requests[0].init.headers["X-ClickHouse-User"], "tester");
+  assert.strictEqual(requests[0].init.headers["X-ClickHouse-Key"], "ch-secret");
+  assert.strictEqual(requests[0].init.headers["X-ClickHouse-Database"], "minio_db");
+  assert.ok(!/;\s*$/.test(requests[0].init.body.trim()), "trailing semicolon stripped before sending");
+  assert.ok(requests[0].init.body.includes("fms_credit.tbl_order"));
+  assert.ok(runCard.querySelector(".run-table").textContent.includes("3400.5"));
+  assert.ok(runCard.querySelector(".run-badge.ok"), "success badge shown");
+  assert.ok(runCard.querySelector(".run-null"), "NULL cells are marked");
+
+  // A ClickHouse exception must surface inline with its code.
+  window.fetch = async () => ({
+    ok: false,
+    status: 500,
+    text: async () => "Code: 62. DB::Exception: Syntax error: failed at position 1 (query) (version 24.8)"
+  });
+  click(runCard.querySelector('[data-action="run-sql"]'));
+  assert.ok(
+    await waitFor(() => runCard.querySelector(".run-panel.error"), 2000),
+    "ClickHouse errors render inline"
+  );
+  assert.ok(runCard.querySelector(".run-msg").textContent.includes("سینتکس"));
+  assert.ok(runCard.querySelector(".run-detail pre").textContent.includes("Code: 62"));
+
+  // Cancelling a run aborts the in-flight request.
+  window.fetch = (url, init) =>
+    new Promise((_resolve, reject) => {
+      const stop = () => {
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        reject(error);
+      };
+      if (init.signal.aborted) stop();
+      else init.signal.addEventListener("abort", stop);
+    });
+  click(runCard.querySelector('[data-action="run-sql"]'));
+  assert.ok(
+    await waitFor(() => runCard.querySelector(".run-panel.running"), 1000),
+    "running state shows"
+  );
+  click(runCard.querySelector('[data-action="cancel-run"]'));
+  assert.ok(
+    await waitFor(() => runCard.querySelector(".run-panel.stopped"), 2000),
+    "cancel stops the run"
+  );
+
   if (errors.length) {
     console.error("DOM errors:", errors.map((error) => error && error.message));
     process.exitCode = 1;
   } else {
-    console.log("ok   ui integration (chat, SQL card, copy, approve, doc, theme, settings)");
+    console.log("ok   ui integration (chat, SQL card, copy, approve, doc, theme, settings, run)");
   }
 
   window.close();

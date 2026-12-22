@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "مظفر — دستیار کوئری Commercial",
-  "version": "1.4.0",
-  "description": "مظفر — دستیار ساخت کوئری ClickHouse برای واحد Commercial اسنپ‌پی؛ چت با حافظه، راهنما و الگوهای تأییدشده.",
+  "version": "1.5.0",
+  "description": "مظفر — دستیار ساخت و اجرای کوئری ClickHouse برای واحد Commercial اسنپ‌پی؛ چت با حافظه، راهنما و الگوهای تأییدشده.",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -13,7 +13,13 @@
   "host_permissions": [
     "https://api.noqte.ai/*",
     "https://api.aban.ai/*",
-    "https://46-34-163-254.sslip.io/*"
+    "https://46-34-163-254.sslip.io/*",
+    "http://click.snappay.tech/*",
+    "https://click.snappay.tech/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"

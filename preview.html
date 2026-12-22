@@ -13,7 +13,7 @@
           <div class="brand">
             <span class="brand-mark">✳</span>
             <span class="brand-name">مظفر</span>
-            <span class="brand-ver">1.4</span>
+            <span class="brand-ver">1.5</span>
           </div>
           <button class="btn-new" type="button">
             <span class="plus">+</span>
@@ -106,7 +106,7 @@
                     <span class="lint-item ok" title="چک‌لیست کیفیت پاس شد">✓</span>
                     <div class="sql-actions">
                       <button class="chip" type="button"><span class="c-ico">⧉</span>کپی</button>
-                      <button class="chip" type="button"><span class="c-ico">▶</span>اجرا</button>
+                      <button class="chip run" type="button"><span class="c-ico">▶</span>اجرا</button>
                       <button class="chip primary" type="button"><span class="c-ico">✓</span>تأیید</button>
                       <button class="chip" type="button" title="دانلود"><span class="c-ico">↓</span></button>
                     </div>
@@ -142,6 +142,37 @@ AND O.registered_date >= toDate('2026-12-01')
 AND O.registered_date < toDate('2026-12-06')
 GROUP BY `تاریخ`, CD.merchant_name
 ORDER BY `تاریخ`, `GMV_Toman` DESC;</pre>
+                  </div>
+                  <div class="sql-run">
+                    <div class="run-panel done">
+                      <div class="run-head">
+                        <span class="run-badge ok">✓ اجرا شد</span>
+                        <span class="run-meta">5 سطر · 1.3s · خوانده‌شده 48,210</span>
+                        <span class="spacer"></span>
+                        <button class="chip" type="button">⧉ CSV</button>
+                        <button class="chip" type="button">↓ CSV</button>
+                        <button class="chip" type="button">↻</button>
+                        <button class="chip" type="button">×</button>
+                      </div>
+                      <div class="run-table-wrap" dir="ltr">
+                        <table class="run-table">
+                          <thead>
+                            <tr>
+                              <th dir="auto">تاریخ</th>
+                              <th dir="auto">نام مرچنت</th>
+                              <th dir="auto">تعداد سفارش</th>
+                              <th dir="auto">GMV_Toman</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr><td>2026-12-01</td><td>SnappPay</td><td>1,204</td><td>482,310.5</td></tr>
+                            <tr><td>2026-12-01</td><td>Snapp Market</td><td>318</td><td>96,204</td></tr>
+                            <tr><td>2026-12-02</td><td>SnappPay</td><td>1,331</td><td>510,882.25</td></tr>
+                            <tr><td>2026-12-03</td><td>Snapp Cab</td><td>87</td><td class="run-null">NULL</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   </div>
                 </div>
 

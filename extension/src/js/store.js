@@ -24,7 +24,12 @@
     docsUrl: "https://46-34-163-254.sslip.io/mozaffar",
     docsUser: "admin",
     docsPass: "",
-    docsAutoSync: true
+    docsAutoSync: true,
+    chUrl: "http://click.snappay.tech:8123",
+    chDatabase: "minio_db",
+    chUser: "raouf_khoshnazar",
+    chPass: "",
+    chMaxSeconds: 900
   };
 
   const DEFAULT_STATE = {

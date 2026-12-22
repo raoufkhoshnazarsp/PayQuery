@@ -19,8 +19,11 @@
     search: "",
     patternSearch: "",
     patternEditId: null,
-    lastRenderAt: 0
+    lastRenderAt: 0,
+    runs: {}
   };
+
+  let runTimer = null;
 
   const els = {};
 
@@ -119,6 +122,14 @@
       area.remove();
       return ok;
     }
+  }
+
+  function fieldValue(node) {
+    return node && typeof node.value === "string" ? node.value : "";
+  }
+
+  function setFieldValue(node, value) {
+    if (node) node.value = value == null ? "" : String(value);
   }
 
   function hasChrome(area) {
@@ -330,13 +341,17 @@
       ? '<span class="sql-sub">…</span>'
       : '<div class="sql-actions">' +
         '<button class="chip" type="button" data-action="copy-sql" title="کپی کوئری"><span class="c-ico">⧉</span>کپی</button>' +
-        '<button class="chip" type="button" data-action="dbeaver-help" title="راهنمای اجرا در DBeaver"><span class="c-ico">▶</span>اجرا</button>' +
+        '<button class="chip run" type="button" data-action="run-sql" title="اجرای کوئری روی ClickHouse"><span class="c-ico">▶</span>اجرا</button>' +
         '<button class="chip primary" type="button" data-action="save-sql" title="تأیید و ذخیره در داکومنت"><span class="c-ico">✓</span>تأیید</button>' +
         '<button class="chip" type="button" data-action="download-sql" title="دانلود فایل SQL"><span class="c-ico">↓</span></button>' +
         "</div>";
 
+    const key = window.QCExec.sqlKey(code);
+
     return (
-      '<div class="sql-card">' +
+      '<div class="sql-card" data-sql-key="' +
+      key +
+      '">' +
       '<div class="sql-head">' +
       '<div class="sql-title"><span class="sql-lang">SQL</span>' +
       '<span class="sql-sub">' +
@@ -356,8 +371,306 @@
       "</pre>" +
       "</div>" +
       lintHtml +
+      (streaming ? "" : '<div class="sql-run" data-run-key="' + key + '">' + runPanelHtml(key) + "</div>") +
       "</div>"
     );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Direct ClickHouse execution                                        */
+  /* ------------------------------------------------------------------ */
+
+  function chConfig() {
+    const settings = S.settings || {};
+    return {
+      url: settings.chUrl,
+      database: settings.chDatabase,
+      username: settings.chUser,
+      password: settings.chPass,
+      maxSeconds: settings.chMaxSeconds
+    };
+  }
+
+  function escapeAttr(value) {
+    return escapeHtml(value).replace(/\n/g, "&#10;").replace(/\r/g, "&#13;");
+  }
+
+  function previewRowCount(run) {
+    const rows = (run.result && run.result.rows) || [];
+    const limit = run.limit || 100;
+    return Math.min(limit, rows.length);
+  }
+
+  function runPanelHtml(key) {
+    const run = S.runs[key];
+    if (!run) return "";
+
+    const elapsed =
+      run.ms != null ? fmtDuration(run.ms) : fmtDuration(Math.max(0, Date.now() - run.startedAt));
+
+    if (run.status === "running") {
+      return (
+        '<div class="run-panel running">' +
+        '<span class="spin">✻</span><span>در حال اجرا روی ClickHouse…</span>' +
+        '<span class="run-meta" data-run-elapsed="' +
+        key +
+        '">' +
+        elapsed +
+        "</span>" +
+        '<span class="spacer"></span>' +
+        '<button class="chip" type="button" data-action="cancel-run" data-key="' +
+        key +
+        '">■ توقف</button>' +
+        "</div>"
+      );
+    }
+
+    if (run.status === "error") {
+      const error = run.error || {};
+      const cancelled = error.kind === "cancelled";
+      return (
+        '<div class="run-panel ' +
+        (cancelled ? "stopped" : "error") +
+        '">' +
+        '<div class="run-head">' +
+        '<span class="run-badge ' +
+        (cancelled ? "muted" : "err") +
+        '">' +
+        (cancelled ? "■ متوقف شد" : "✕ خطا") +
+        "</span>" +
+        '<span class="run-meta">' +
+        elapsed +
+        "</span>" +
+        '<span class="spacer"></span>' +
+        (cancelled
+          ? ""
+          : '<button class="chip" type="button" data-action="run-sql" data-key="' +
+            key +
+            '">↻ تلاش دوباره</button>') +
+        (error.kind === "auth" || error.kind === "network"
+          ? '<button class="chip" type="button" data-action="ch-settings">تنظیمات ClickHouse</button>'
+          : "") +
+        '<button class="chip" type="button" data-action="dismiss-run" data-key="' +
+        key +
+        '" title="بستن نتیجه">×</button>' +
+        "</div>" +
+        (cancelled
+          ? ""
+          : '<div class="run-msg">' + escapeHtml(error.message || "اجرا ناموفق بود.") + "</div>") +
+        (error.detail
+          ? '<details class="run-detail"><summary>پیام سرور</summary><pre dir="ltr">' +
+            escapeHtml(error.detail) +
+            "</pre></details>"
+          : "") +
+        "</div>"
+      );
+    }
+
+    const result = run.result || { columns: [], rows: [], rowCount: 0 };
+    const rows = result.rows || [];
+    const columns = result.columns || [];
+    const shown = previewRowCount(run);
+    const total = result.rowCount != null ? result.rowCount : rows.length;
+
+    const metaBits = [];
+    metaBits.push(total.toLocaleString("en-US") + " سطر");
+    if (result.elapsedMs != null) metaBits.push(fmtDuration(result.elapsedMs));
+    if (result.rowsRead != null) metaBits.push("خوانده‌شده " + result.rowsRead.toLocaleString("en-US"));
+    if (!result.elapsedMs && run.ms != null) metaBits.push(fmtDuration(run.ms));
+
+    let tableHtml = "";
+    if (!rows.length) {
+      tableHtml = '<div class="run-empty">نتیجه‌ای برنگشت (۰ سطر).</div>';
+    } else {
+      const head = columns
+        .map(
+          (name, index) =>
+            '<th title="' +
+            escapeAttr((result.types && result.types[index]) || "") +
+            '" dir="auto">' +
+            escapeHtml(name) +
+            "</th>"
+        )
+        .join("");
+      const body = rows
+        .slice(0, shown)
+        .map(
+          (row) =>
+            "<tr>" +
+            columns
+              .map((_name, index) => {
+                const value = row[index];
+                const text = window.QCExec.formatCell(value);
+                const isNull = value === null || value === undefined;
+                return (
+                  '<td dir="auto"' +
+                  (isNull ? ' class="run-null"' : "") +
+                  ' title="' +
+                  escapeAttr(text.length > 200 ? text : "") +
+                  '">' +
+                  escapeHtml(text) +
+                  "</td>"
+                );
+              })
+              .join("") +
+            "</tr>"
+        )
+        .join("");
+      tableHtml =
+        '<div class="run-table-wrap" dir="ltr"><table class="run-table"><thead><tr>' +
+        head +
+        "</tr></thead><tbody>" +
+        body +
+        "</tbody></table></div>" +
+        (rows.length > shown
+          ? '<div class="run-more"><button class="chip" type="button" data-action="more-rows" data-key="' +
+            key +
+            '">نمایش ' +
+            Math.min(200, rows.length - shown) +
+            " سطر بعدی</button>" +
+            '<span class="run-meta">' +
+            shown.toLocaleString("en-US") +
+            " از " +
+            rows.length.toLocaleString("en-US") +
+            "</span></div>"
+          : "");
+    }
+
+    return (
+      '<div class="run-panel done">' +
+      '<div class="run-head">' +
+      '<span class="run-badge ok">✓ اجرا شد</span>' +
+      '<span class="run-meta">' +
+      escapeHtml(metaBits.join(" · ")) +
+      "</span>" +
+      '<span class="spacer"></span>' +
+      '<button class="chip" type="button" data-action="copy-csv" data-key="' +
+      key +
+      '" title="کپی نتیجه به‌صورت CSV">⧉ CSV</button>' +
+      '<button class="chip" type="button" data-action="download-csv" data-key="' +
+      key +
+      '" title="دانلود فایل CSV">↓ CSV</button>' +
+      '<button class="chip" type="button" data-action="run-sql" data-key="' +
+      key +
+      '" title="اجرای دوباره">↻</button>' +
+      '<button class="chip" type="button" data-action="dismiss-run" data-key="' +
+      key +
+      '" title="بستن نتیجه">×</button>' +
+      "</div>" +
+      tableHtml +
+      "</div>"
+    );
+  }
+
+  function updateRunNodes(key) {
+    const nodes = document.querySelectorAll('.sql-run[data-run-key="' + key + '"]');
+    nodes.forEach((node) => {
+      node.innerHTML = runPanelHtml(key);
+    });
+  }
+
+  function tickRunTimer() {
+    const active = Object.keys(S.runs).some((key) => S.runs[key].status === "running");
+    if (!active) {
+      if (runTimer) clearInterval(runTimer);
+      runTimer = null;
+      return;
+    }
+    document.querySelectorAll("[data-run-elapsed]").forEach((node) => {
+      const key = node.getAttribute("data-run-elapsed");
+      const run = S.runs[key];
+      if (run && run.status === "running") {
+        node.textContent = fmtDuration(Math.max(0, Date.now() - run.startedAt));
+      }
+    });
+  }
+
+  function ensureRunTimer() {
+    if (runTimer) return;
+    runTimer = setInterval(tickRunTimer, 250);
+  }
+
+  async function ensureChPermission(url) {
+    const pattern = window.QCExec.originPattern(url);
+    if (!pattern) return true;
+    if (typeof chrome === "undefined" || !chrome.permissions || !chrome.permissions.request) return true;
+    try {
+      const has = await chrome.permissions.contains({ origins: [pattern] });
+      if (has) return true;
+      return Boolean(await chrome.permissions.request({ origins: [pattern] }));
+    } catch (error) {
+      // Let the request itself report a readable network error.
+      return true;
+    }
+  }
+
+  function openChSettings() {
+    openSettings();
+    setTimeout(() => {
+      if (els.setChPass) els.setChPass.focus();
+    }, 80);
+  }
+
+  async function runSqlFromCard(key, sql) {
+    const existing = S.runs[key];
+    if (existing && existing.status === "running") return;
+
+    const cfg = chConfig();
+    if (!window.QCExec.isConfigured(cfg)) {
+      toast("اول آدرس، یوزرنیم و پسورد ClickHouse را در تنظیمات وارد کن", "err");
+      openChSettings();
+      return;
+    }
+
+    const allowed = await ensureChPermission(cfg.url);
+    if (!allowed) {
+      toast("اجازهٔ دسترسی به آدرس ClickHouse داده نشد.", "err");
+      return;
+    }
+
+    // The panel can be re-rendered while the promise is in flight; keep this
+    // run's own record so a newer run for the same SQL is not clobbered.
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const run = { status: "running", startedAt: Date.now(), sql, controller };
+    S.runs[key] = run;
+    updateRunNodes(key);
+    ensureRunTimer();
+
+    try {
+      const result = await window.QCExec.run(sql, cfg, {
+        signal: controller ? controller.signal : undefined
+      });
+      if (S.runs[key] !== run) return;
+      S.runs[key] = {
+        status: "done",
+        startedAt: run.startedAt,
+        ms: Date.now() - run.startedAt,
+        sql,
+        result,
+        limit: 100
+      };
+    } catch (error) {
+      if (S.runs[key] !== run) return;
+      S.runs[key] = {
+        status: "error",
+        startedAt: run.startedAt,
+        ms: Date.now() - run.startedAt,
+        sql,
+        error: {
+          kind: (error && error.kind) || "unknown",
+          message: (error && error.message) || "اجرا ناموفق بود.",
+          detail: (error && error.detail) || ""
+        }
+      };
+    }
+    updateRunNodes(key);
+    tickRunTimer();
+  }
+
+  function csvOfRun(key) {
+    const run = S.runs[key];
+    if (!run || run.status !== "done" || !run.result) return "";
+    return window.QCExec.toCsv(run.result.columns || [], run.result.rows || []);
   }
 
   function traceHtml() {
@@ -1132,6 +1445,13 @@
     els.setDocsUser.value = settings.docsUser || "";
     els.setDocsPass.value = settings.docsPass || "";
     els.setTheme.value = settings.theme === "light" ? "light" : "dark";
+    els.setChUrl.value = settings.chUrl || "";
+    els.setChDatabase.value = settings.chDatabase || "";
+    els.setChUser.value = settings.chUser || "";
+    setFieldValue(els.setChPass, settings.chPass || "");
+    els.chStatus.textContent = "";
+    els.chStatus.className = "inline-status";
+    els.chStatus.title = "";
     els.apiTestStatus.textContent = "";
     els.apiTestStatus.className = "inline-status";
     els.apiTestDetail.textContent = "";
@@ -1218,7 +1538,23 @@
       return;
     }
 
+    const chUrlRaw = els.setChUrl.value.trim();
+    const chUrl = chUrlRaw
+      ? window.QCExec.normalizeUrl(chUrlRaw)
+      : window.QCExec.DEFAULT_CONFIG.url;
+    if (!chUrl) {
+      els.settingsStatus.textContent = "آدرس HTTP سرور ClickHouse معتبر نیست.";
+      els.settingsStatus.className = "inline-status err";
+      els.setChUrl.focus();
+      return;
+    }
+
     await QCStore.patchSettings({
+      chUrl,
+      chDatabase: els.setChDatabase.value.trim() || window.QCExec.DEFAULT_CONFIG.database,
+      chUser: els.setChUser.value.trim() || window.QCExec.DEFAULT_CONFIG.username,
+      chPass: fieldValue(els.setChPass),
+      chMaxSeconds: S.settings.chMaxSeconds || 900,
       apiKey,
       baseUrl,
       model,
@@ -1238,10 +1574,54 @@
 
     renderAll();
     els.setDocsUrl.value = docsUrl;
+    els.setChUrl.value = chUrl;
     updateDocsStatus();
     toast("تنظیمات ذخیره شد", "ok");
     closeOverlay("settingsOverlay");
     syncDocs({ silent: false });
+  }
+
+  async function testChConnection() {
+    const rawUrl = els.setChUrl.value.trim();
+    const cfg = {
+      url: rawUrl ? window.QCExec.normalizeUrl(rawUrl) : window.QCExec.DEFAULT_CONFIG.url,
+      database: els.setChDatabase.value.trim() || window.QCExec.DEFAULT_CONFIG.database,
+      username: els.setChUser.value.trim(),
+      password: fieldValue(els.setChPass),
+      maxSeconds: 30
+    };
+    els.chStatus.title = "";
+    els.chStatus.textContent = "در حال تست…";
+    els.chStatus.className = "inline-status";
+
+    if (!cfg.url) {
+      els.chStatus.textContent = "آدرس HTTP سرور ClickHouse معتبر نیست.";
+      els.chStatus.className = "inline-status err";
+      return;
+    }
+    if (!cfg.username || !cfg.password) {
+      els.chStatus.textContent = "یوزرنیم و پسورد ClickHouse را وارد کن.";
+      els.chStatus.className = "inline-status err";
+      return;
+    }
+
+    const allowed = await ensureChPermission(cfg.url);
+    if (!allowed) {
+      els.chStatus.textContent = "اجازهٔ دسترسی به این آدرس داده نشد.";
+      els.chStatus.className = "inline-status err";
+      return;
+    }
+
+    try {
+      const info = await window.QCExec.test(cfg);
+      els.chStatus.textContent =
+        "متصل شد · ClickHouse " + info.version + " · " + fmtDuration(info.elapsedMs);
+      els.chStatus.className = "inline-status ok";
+    } catch (error) {
+      els.chStatus.textContent = (error && error.message) || "اتصال برقرار نشد.";
+      els.chStatus.className = "inline-status err";
+      els.chStatus.title = (error && error.detail) || "";
+    }
   }
 
   function showDiagnostics(key, baseUrl, status, detail, hint) {
@@ -1534,12 +1914,50 @@
       if (!card) return;
       const codeNode = card.querySelector(".sql-code");
       const sql = codeNode ? codeNode.textContent : "";
+      const dataKey = button.getAttribute("data-key");
+      const cardKey = card.getAttribute("data-sql-key");
 
+      if (action === "run-sql") {
+        const key = dataKey || cardKey || window.QCExec.sqlKey(sql);
+        runSqlFromCard(key, sql);
+        return;
+      }
+      if (action === "cancel-run") {
+        const run = S.runs[dataKey || cardKey];
+        if (run && run.controller) run.controller.abort();
+        return;
+      }
+      if (action === "dismiss-run") {
+        delete S.runs[dataKey || cardKey];
+        updateRunNodes(dataKey || cardKey);
+        return;
+      }
+      if (action === "more-rows") {
+        const run = S.runs[dataKey || cardKey];
+        if (run && run.status === "done") {
+          run.limit = (run.limit || 100) + 200;
+          updateRunNodes(dataKey || cardKey);
+        }
+        return;
+      }
+      if (action === "copy-csv") {
+        const csv = csvOfRun(dataKey || cardKey);
+        const ok = await copyText(csv);
+        toast(ok ? "نتیجه به‌صورت CSV کپی شد" : "کپی نشد", ok ? "ok" : "err");
+        return;
+      }
+      if (action === "download-csv") {
+        const csv = csvOfRun(dataKey || cardKey);
+        if (csv) download("snapp-pay-query-" + Date.now() + ".csv", csv, "text/csv;charset=utf-8");
+        return;
+      }
+      if (action === "ch-settings") {
+        openChSettings();
+        return;
+      }
       if (action === "copy-sql") {
         const ok = await copyText(sql);
         toast(ok ? "کوئری کپی شد" : "کپی نشد", ok ? "ok" : "err");
-      } else if (action === "dbeaver-help") {
-        openOverlay("dbeaverOverlay");
       } else if (action === "save-sql") {
         openApproveDialog(sql);
       } else if (action === "download-sql") {
@@ -1617,6 +2035,11 @@
     els.btnToggleDocsPass.addEventListener("click", () => {
       els.setDocsPass.type = els.setDocsPass.type === "password" ? "text" : "password";
       els.btnToggleDocsPass.textContent = els.setDocsPass.type === "password" ? "نمایش" : "پنهان";
+    });
+    els.btnTestCh.addEventListener("click", testChConnection);
+    els.btnToggleChPass.addEventListener("click", () => {
+      els.setChPass.type = els.setChPass.type === "password" ? "text" : "password";
+      els.btnToggleChPass.textContent = els.setChPass.type === "password" ? "نمایش" : "پنهان";
     });
 
     els.btnDownloadPlaybook.addEventListener("click", () =>
@@ -1906,6 +2329,13 @@
       "setDocsPass",
       "btnToggleDocsPass",
       "docsStatus",
+      "setChUrl",
+      "setChDatabase",
+      "setChUser",
+      "setChPass",
+      "btnTestCh",
+      "chStatus",
+      "btnToggleChPass",
       "docsBadge",
       "btnDownloadPlaybook",
       "btnDownloadPatterns",

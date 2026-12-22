@@ -29,7 +29,15 @@ test("manifest is valid MV3 with a side panel", () => {
   assert.ok(manifest.permissions.includes("sidePanel"));
   assert.ok(manifest.permissions.includes("clipboardWrite"));
   assert.ok(manifest.host_permissions.some((host) => host.includes("api.noqte.ai")));
-  assert.ok(!manifest.optional_host_permissions, "no broad optional hosts");
+  assert.ok(manifest.host_permissions.some((host) => host.includes("click.snappay.tech")));
+  assert.ok(
+    !manifest.host_permissions.some((host) => host === "<all_urls>" || host === "*://*/*"),
+    "required hosts stay narrow"
+  );
+  // Only custom ClickHouse addresses outside the default host are optional.
+  (manifest.optional_host_permissions || []).forEach((host) => {
+    assert.ok(/^https?:\/\/\*\/\*$/.test(host), "optional host is too broad: " + host);
+  });
 });
 
 test("every referenced asset exists", () => {
@@ -91,6 +99,16 @@ test("playbook is not bundled in the extension (server-backed)", () => {
   assert.ok(!html.includes("playbook-data.js"));
 });
 
+test("the direct executor loads before the app controller", () => {
+  const execAt = html.indexOf('src="js/exec.js"');
+  const appAt = html.indexOf('src="js/app.js"');
+  assert.ok(execAt !== -1, "exec.js is loaded");
+  assert.ok(appAt > execAt, "exec.js comes before app.js");
+  assert.ok(app.includes('data-action="run-sql"'), "SQL card has a real run button");
+  assert.ok(app.includes("window.QCExec.run("), "the run button calls the executor");
+  assert.ok(!app.includes('data-action="dbeaver-help"'), "the old guide-only run chip is gone");
+});
+
 test("manifest requests only the hosts it needs", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
   assert.ok(manifest.host_permissions.some((h) => h.includes("46-34-163-254.sslip.io")));
@@ -109,7 +127,8 @@ test("extension files do not reference remote scripts or CDNs", () => {
     "src/js/sql.js",
     "src/js/store.js",
     "background.js",
-    "src/js/docs.js"
+    "src/js/docs.js",
+    "src/js/exec.js"
   ];
   files.forEach((file) => {
     const text = fs.readFileSync(path.join(EXT, file), "utf8");
